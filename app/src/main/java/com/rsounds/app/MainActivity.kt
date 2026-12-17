@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
@@ -53,6 +54,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.DisposableEffect
@@ -80,12 +83,6 @@ import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val Background = Color(0xFF0B0A12)
-private val SurfaceColor = Color(0xFF171522)
-private val Accent = Color(0xFF9B7BFF)
-private val PrimaryText = Color(0xFFF5F1FF)
-private val SecondaryText = Color(0xFFAAA4BA)
-
 private data class AudioTrack(
     val id: Long,
     val title: String,
@@ -102,23 +99,43 @@ private data class AudioTrack(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val themePrefs = getSharedPreferences("rsounds_appearance", android.content.Context.MODE_PRIVATE)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = Accent,
-                background = Background,
-                surface = SurfaceColor,
-                onPrimary = Color.White,
-                onBackground = PrimaryText,
-                onSurface = PrimaryText
-            )) {
-                RSoundsHome()
+            var themeMode by remember { mutableStateOf(themePrefs.getString("theme_mode", "System") ?: "System") }
+            val darkTheme = when (themeMode) {
+                "Light" -> false
+                "Dark" -> true
+                else -> isSystemInDarkTheme()
+            }
+            val palette = if (darkTheme) {
+                darkColorScheme(
+                    primary = Color(0xFF10A37F), onPrimary = Color.White,
+                    background = Color(0xFF212121), surface = Color(0xFF2F2F2F),
+                    onBackground = Color(0xFFECECEC), onSurface = Color(0xFFECECEC),
+                    onSurfaceVariant = Color(0xFFB4B4B4), surfaceVariant = Color(0xFF3A3A3A),
+                    error = Color(0xFFF2A3A3)
+                )
+            } else {
+                lightColorScheme(
+                    primary = Color(0xFF0D9373), onPrimary = Color.White,
+                    background = Color(0xFFFFFFFF), surface = Color(0xFFF7F7F8),
+                    onBackground = Color(0xFF0D0D0D), onSurface = Color(0xFF0D0D0D),
+                    onSurfaceVariant = Color(0xFF6B6B6B), surfaceVariant = Color(0xFFECECEC),
+                    error = Color(0xFFB42318)
+                )
+            }
+            MaterialTheme(colorScheme = palette) {
+                RSoundsHome(themeMode = themeMode, onThemeModeChange = { mode ->
+                    themeMode = mode
+                    themePrefs.edit().putString("theme_mode", mode).apply()
+                })
             }
         }
     }
 }
 
 @Composable
-private fun RSoundsHome() {
+private fun RSoundsHome(themeMode: String, onThemeModeChange: (String) -> Unit) {
     val context = LocalContext.current
     val sessionToken = remember {
         SessionToken(context, ComponentName(context, PlaybackService::class.java))
@@ -153,6 +170,7 @@ private fun RSoundsHome() {
     }
     var showQueue by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var diagnosticsRefresh by remember { mutableStateOf(0) }
     var currentAlbum by remember { mutableStateOf("") }
     var currentArtworkUri by remember { mutableStateOf<Uri?>(null) }
@@ -372,34 +390,68 @@ private fun RSoundsHome() {
         (0 until (controller?.mediaItemCount ?: 0)).map { index -> controller?.getMediaItemAt(index) }
     }
 
+
+    if (showSettings) {
+        Dialog(onDismissRequest = { showSettings = false }) {
+            Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Text("Tampilan", color = MaterialTheme.colorScheme.onSurface, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("Pilih tema aplikasi", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    listOf("System", "Light", "Dark").forEach { mode ->
+                        val selected = themeMode == mode
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                                .clickable { onThemeModeChange(mode) }
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(when (mode) { "System" -> "Ikuti perangkat"; "Light" -> "Terang"; else -> "Gelap" },
+                                    color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text(when (mode) { "System" -> "Menyesuaikan pengaturan Android"; "Light" -> "Latar putih dan teks gelap"; else -> "Latar gelap dan teks terang" },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                            }
+                            if (selected) Text("✓", color = MaterialTheme.colorScheme.primary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Text("Palet netral terinspirasi tampilan ChatGPT, dengan aksen hijau RSOUNDS.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
+                    Text("SELESAI", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.End).clickable { showSettings = false }.padding(8.dp))
+                }
+            }
+        }
+    }
+
     if (showDiagnostics) {
         val events = remember(diagnosticsRefresh) { DiagnosticsLog.read(context) }
         Dialog(onDismissRequest = { showDiagnostics = false }) {
-            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f), shape = RoundedCornerShape(24.dp), color = SurfaceColor) {
+            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("RSOUNDS Diagnostics", color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                            Text("Pemeriksaan lokal • " + events.size + " catatan", color = SecondaryText, fontSize = 11.sp)
+                            Text("RSOUNDS Diagnostics", color = MaterialTheme.colorScheme.onBackground, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Pemeriksaan lokal • " + events.size + " catatan", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                         }
-                        Text("TUTUP", color = Accent, modifier = Modifier.clickable { showDiagnostics = false }.padding(6.dp))
+                        Text("TUTUP", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable { showDiagnostics = false }.padding(6.dp))
                     }
-                    Text("Status aplikasi", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
-                    Text("Layanan pemutar: " + (if (controller != null) "Terhubung" else "Belum terhubung"), color = SecondaryText, fontSize = 12.sp)
-                    Text("Izin musik: " + (if (ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) "Diizinkan" else "Belum diizinkan"), color = SecondaryText, fontSize = 12.sp)
-                    Text("Koleksi lokal: " + localTracks.size + " lagu", color = SecondaryText, fontSize = 12.sp)
-                    Text("Status pemutaran: " + (playbackError ?: "Tidak ada error aktif"), color = if (playbackError == null) SecondaryText else Color(0xFFFF8A8A), fontSize = 12.sp)
-                    Text("Riwayat masalah", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                    Text("Status aplikasi", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
+                    Text("Layanan pemutar: " + (if (controller != null) "Terhubung" else "Belum terhubung"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text("Izin musik: " + (if (ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) "Diizinkan" else "Belum diizinkan"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text("Koleksi lokal: " + localTracks.size + " lagu", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+                    Text("Status pemutaran: " + (playbackError ?: "Tidak ada error aktif"), color = if (playbackError == null) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFFF8A8A), fontSize = 12.sp)
+                    Text("Riwayat masalah", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                     if (events.isEmpty()) {
-                        Text("Belum ada masalah tercatat.", color = SecondaryText, fontSize = 12.sp)
+                        Text("Belum ada masalah tercatat.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     } else {
                         LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(events) { event ->
-                                Text(event, color = SecondaryText, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().background(Background, RoundedCornerShape(12.dp)).padding(10.dp))
+                                Text(event, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp)).padding(10.dp))
                             }
                         }
                     }
-                    Text("BAGIKAN LAPORAN", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                    Text("BAGIKAN LAPORAN", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                         val report = DiagnosticsLog.createReport(context)
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
@@ -416,24 +468,24 @@ private fun RSoundsHome() {
 
     if (showNowPlaying) {
         Dialog(onDismissRequest = { showNowPlaying = false }) {
-            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f), shape = RoundedCornerShape(28.dp), color = SurfaceColor) {
+            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f), shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("SEDANG DIPUTAR", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text("TUTUP", color = Accent, fontSize = 11.sp, modifier = Modifier.clickable { showNowPlaying = false }.padding(6.dp))
+                        Text("SEDANG DIPUTAR", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("TUTUP", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.clickable { showNowPlaying = false }.padding(6.dp))
                     }
                     TrackArtwork(currentArtworkUri, Modifier.fillMaxWidth().weight(1f).padding(vertical = 18.dp), 112)
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(currentTitle, color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(currentArtist, color = SecondaryText, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
-                        if (currentAlbum.isNotBlank()) Text(currentAlbum, color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+                        Text(currentTitle, color = MaterialTheme.colorScheme.onBackground, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(currentArtist, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
+                        if (currentAlbum.isNotBlank()) Text(currentAlbum, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-                            Icon(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.size(25.dp).clickable(enabled = currentTrackUri != null) { toggleFavorite(currentTrackUri) })
-                            Text(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) "Tersimpan di Favorit" else "Tambahkan ke Favorit", color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                            Icon(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Color(0xFFFF7A9E) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp).clickable(enabled = currentTrackUri != null) { toggleFavorite(currentTrackUri) })
+                            Text(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) "Tersimpan di Favorit" else "Tambahkan ke Favorit", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (shuffleEnabled) "SHUFFLE AKTIF" else "SHUFFLE", color = if (shuffleEnabled) Accent else SecondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        Text(if (shuffleEnabled) "SHUFFLE AKTIF" else "SHUFFLE", color = if (shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable(enabled = controller != null) {
                                 val next = !(controller?.shuffleModeEnabled ?: false)
                                 controller?.shuffleModeEnabled = next
@@ -443,7 +495,7 @@ private fun RSoundsHome() {
                             Player.REPEAT_MODE_ONE -> "ULANGI: SATU"
                             Player.REPEAT_MODE_ALL -> "ULANGI: SEMUA"
                             else -> "ULANGI: MATI"
-                        }, color = if (repeatMode == Player.REPEAT_MODE_OFF) SecondaryText else Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        }, color = if (repeatMode == Player.REPEAT_MODE_OFF) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.clickable(enabled = controller != null) {
                                 val next = when (controller?.repeatMode ?: Player.REPEAT_MODE_OFF) {
                                     Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
@@ -454,16 +506,16 @@ private fun RSoundsHome() {
                                 repeatMode = next
                             }.padding(10.dp))
                     }
-                    Column(modifier = Modifier.fillMaxWidth().background(Background, RoundedCornerShape(16.dp)).padding(12.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, RoundedCornerShape(16.dp)).padding(12.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("SLEEP TIMER", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("SLEEP TIMER", color = MaterialTheme.colorScheme.onBackground, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             Text(if (sleepTimerRemaining > 0L) "SISA " + (sleepTimerRemaining / 60L) + ":" + (sleepTimerRemaining % 60L).toString().padStart(2, '0') else "NONAKTIF",
-                                color = if (sleepTimerRemaining > 0L) Accent else SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                color = if (sleepTimerRemaining > 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(15, 30, 45, 60).forEach { minutes ->
-                                Text(minutes.toString() + " mnt", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f).background(Accent.copy(alpha = 0.13f), RoundedCornerShape(9.dp))
+                                Text(minutes.toString() + " mnt", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f), RoundedCornerShape(9.dp))
                                         .clickable { sleepTimerMessage = if (PlaybackService.startSleepTimer(minutes)) "Musik akan berhenti dalam " + minutes + " menit." else "Layanan pemutar belum siap." }
                                         .padding(vertical = 9.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
@@ -475,7 +527,7 @@ private fun RSoundsHome() {
                                 modifier = Modifier.weight(1f), singleLine = true,
                                 label = { Text("Menit khusus") }
                             )
-                            Text("MULAI", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            Text("MULAI", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.clickable {
                                     val minutes = sleepMinutesInput.toIntOrNull()
                                     sleepTimerMessage = when {
@@ -492,14 +544,14 @@ private fun RSoundsHome() {
                                     }.padding(8.dp))
                             }
                         }
-                        sleepTimerMessage?.let { Text(it, color = SecondaryText, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
+                        sleepTimerMessage?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToPreviousMediaItem() })
-                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (isPlaying) "Jeda" else "Putar", tint = Accent, modifier = Modifier.size(58.dp).clickable(enabled = queueCount > 0) { if (controller?.isPlaying == true) controller?.pause() else controller?.play() })
-                        Icon(Icons.Default.SkipNext, contentDescription = "Lagu berikutnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToNextMediaItem() })
+                        Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToPreviousMediaItem() })
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (isPlaying) "Jeda" else "Putar", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(58.dp).clickable(enabled = queueCount > 0) { if (controller?.isPlaying == true) controller?.pause() else controller?.play() })
+                        Icon(Icons.Default.SkipNext, contentDescription = "Lagu berikutnya", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToNextMediaItem() })
                     }
-                    Text("ANTREAN • $queueCount LAGU", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Accent.copy(alpha = 0.13f), RoundedCornerShape(14.dp)).clickable { showQueue = true }.padding(15.dp))
+                    Text("ANTREAN • $queueCount LAGU", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f), RoundedCornerShape(14.dp)).clickable { showQueue = true }.padding(15.dp))
                 }
             }
         }
@@ -507,14 +559,14 @@ private fun RSoundsHome() {
 
     if (showQueue) {
         Dialog(onDismissRequest = { showQueue = false }) {
-            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f), shape = RoundedCornerShape(24.dp), color = SurfaceColor) {
+            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
                 Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column {
-                            Text("Antrean putar", color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            Text("$queueCount lagu", color = SecondaryText, fontSize = 11.sp)
+                            Text("Antrean putar", color = MaterialTheme.colorScheme.onBackground, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("$queueCount lagu", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp)
                         }
-                        Text("SELESAI", color = Accent, fontSize = 11.sp, modifier = Modifier.clickable { showQueue = false }.padding(6.dp))
+                        Text("SELESAI", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, modifier = Modifier.clickable { showQueue = false }.padding(6.dp))
                     }
                     LazyColumn(modifier = Modifier.weight(1f).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         items(activeQueue.size) { index ->
@@ -522,41 +574,46 @@ private fun RSoundsHome() {
                             val title = item?.mediaMetadata?.title?.toString() ?: "Lagu ${index + 1}"
                             val artist = item?.mediaMetadata?.artist?.toString() ?: "Artis tidak diketahui"
                             val isCurrent = controller?.currentMediaItemIndex == index
-                            Row(modifier = Modifier.fillMaxWidth().background(if (isCurrent) Accent.copy(alpha = 0.16f) else Background, RoundedCornerShape(12.dp)).clickable { controller?.seekTo(index, 0L); controller?.play() }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(modifier = Modifier.fillMaxWidth().background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.background, RoundedCornerShape(12.dp)).clickable { controller?.seekTo(index, 0L); controller?.play() }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(title, color = if (isCurrent) Accent else PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(artist, color = SecondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(title, color = if (isCurrent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(artist, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Text("↑", color = SecondaryText, modifier = Modifier.clickable(enabled = index > 0) { controller?.moveMediaItem(index, index - 1); queueVersion++ }.padding(horizontal = 8.dp, vertical = 6.dp))
-                                Text("↓", color = SecondaryText, modifier = Modifier.clickable(enabled = index < activeQueue.lastIndex) { controller?.moveMediaItem(index, index + 1); queueVersion++ }.padding(horizontal = 8.dp, vertical = 6.dp))
+                                Text("↑", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(enabled = index > 0) { controller?.moveMediaItem(index, index - 1); queueVersion++ }.padding(horizontal = 8.dp, vertical = 6.dp))
+                                Text("↓", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable(enabled = index < activeQueue.lastIndex) { controller?.moveMediaItem(index, index + 1); queueVersion++ }.padding(horizontal = 8.dp, vertical = 6.dp))
                                 Text("×", color = Color(0xFFFF8A8A), fontSize = 18.sp, modifier = Modifier.clickable { controller?.removeMediaItem(index); queueVersion++; queueCount = controller?.mediaItemCount ?: 0 }.padding(horizontal = 7.dp, vertical = 4.dp))
                             }
                         }
                     }
-                    Text("Atur urutan dengan ↑ ↓ atau hapus lagu dengan ×.", color = SecondaryText, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp))
+                    Text("Atur urutan dengan ↑ ↓ atau hapus lagu dengan ×.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp))
                 }
             }
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 18.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(42.dp).background(Accent.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
+                    modifier = Modifier.size(42.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent)
+                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
                 Column(modifier = Modifier.padding(start = 12.dp)) {
-                    Text("RSOUNDS", color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                    Text("MUSIC PLAYER", color = SecondaryText, fontSize = 10.sp, letterSpacing = 2.sp)
+                    Text("RSOUNDS", color = MaterialTheme.colorScheme.onBackground, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                    Text("MUSIC PLAYER", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, letterSpacing = 2.sp)
                 }
-                Text("DIAGNOSTIK", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clickable { showDiagnostics = true; diagnosticsRefresh++ }.padding(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Settings, contentDescription = "Pengaturan tampilan",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp).clickable { showSettings = true }.padding(2.dp))
+                    Text("DIAGNOSTIK", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { showDiagnostics = true; diagnosticsRefresh++ }.padding(8.dp))
+                }
             }
 
             if (selectedTab == "Search") {
@@ -575,15 +632,15 @@ private fun RSoundsHome() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text("Musik di perangkat", color = PrimaryText, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text(libraryMessage, color = SecondaryText, fontSize = 12.sp)
+                    Text("Musik di perangkat", color = MaterialTheme.colorScheme.onBackground, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text(libraryMessage, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 }
                 Text(
                     "PINDAI",
-                    color = Accent,
+                    color = MaterialTheme.colorScheme.primary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.background(Accent.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+                    modifier = Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
                         .clickable { requestLibraryScan() }
                         .padding(horizontal = 14.dp, vertical = 11.dp)
                 )
@@ -594,10 +651,10 @@ private fun RSoundsHome() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (selectedTab == "Favorites") "${displayedTracks.size} FAVORIT" else if (selectedTab == "Search") "${displayedTracks.size} HASIL" else "${localTracks.size} LAGU", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(if (selectedTab == "Favorites") "${displayedTracks.size} FAVORIT" else if (selectedTab == "Search") "${displayedTracks.size} HASIL" else "${localTracks.size} LAGU", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(
                     "PILIH FILE",
-                    color = SecondaryText,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 11.sp,
                     modifier = Modifier.clickable { audioPicker.launch(arrayOf("audio/*")) }.padding(6.dp)
                 )
@@ -629,12 +686,12 @@ private fun RSoundsHome() {
                     if (displayedTracks.isEmpty()) {
                         item {
                             Column(
-                                modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(18.dp)).padding(20.dp),
+                                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
-                                Text(if (selectedTab == "Favorites") "Belum ada lagu favorit" else "Perpustakaan masih kosong", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-                                Text(if (selectedTab == "Favorites") "Ketuk ikon hati pada lagu untuk menyimpannya di sini." else "Pindai musik lokal untuk menampilkan lagu di sini.", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
+                                Text(if (selectedTab == "Favorites") "Belum ada lagu favorit" else "Perpustakaan masih kosong", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                                Text(if (selectedTab == "Favorites") "Ketuk ikon hati pada lagu untuk menyimpannya di sini." else "Pindai musik lokal untuk menampilkan lagu di sini.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                             }
                         }
                     } else {
@@ -642,18 +699,18 @@ private fun RSoundsHome() {
                             val trackIndex = localTracks.indexOf(track)
                             Row(
                                 modifier = Modifier.fillMaxWidth()
-                                    .background(if (currentIndex == trackIndex) Accent.copy(alpha = 0.13f) else SurfaceColor, RoundedCornerShape(14.dp))
+                                    .background(if (currentIndex == trackIndex) MaterialTheme.colorScheme.primary.copy(alpha = 0.13f) else MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp))
                                     .clickable { playTrack(trackIndex) }
                                     .padding(horizontal = 12.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 TrackArtwork(track.artworkUri, Modifier.size(40.dp), 20)
                                 Column(modifier = Modifier.weight(1f).padding(start = 11.dp, end = 8.dp)) {
-                                    Text(track.title, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${track.artist} • ${track.album}", color = SecondaryText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(track.title, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${track.artist} • ${track.album}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                Text(formatDuration(track.durationMs), color = SecondaryText, fontSize = 10.sp)
-                                Icon(if (track.uri.toString() in favoriteUris) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if (track.uri.toString() in favoriteUris) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.padding(start = 10.dp).size(21.dp).clickable { toggleFavorite(track.uri) })
+                                Text(formatDuration(track.durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
+                                Icon(if (track.uri.toString() in favoriteUris) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if (track.uri.toString() in favoriteUris) Color(0xFFFF7A9E) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp).size(21.dp).clickable { toggleFavorite(track.uri) })
                             }
                         }
                     }
@@ -665,27 +722,27 @@ private fun RSoundsHome() {
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 TrackArtwork(currentArtworkUri, Modifier.size(40.dp), 20)
                 Column(modifier = Modifier.weight(1f).clickable { showNowPlaying = true }) {
-                    Text(currentTitle, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(currentArtist, color = SecondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Buka pemutar • Antrean: $queueCount", color = SecondaryText, fontSize = 9.sp)
+                    Text(currentTitle, color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(currentArtist, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Buka pemutar • Antrean: $queueCount", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 9.sp)
                 }
-                Text("QUEUE", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showQueue = true }.padding(4.dp))
+                Text("QUEUE", color = MaterialTheme.colorScheme.primary, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showQueue = true }.padding(4.dp))
                 Icon(
                     Icons.Default.SkipPrevious,
                     contentDescription = "Lagu sebelumnya",
-                    tint = if (queueCount > 0) Accent else SecondaryText,
+                    tint = if (queueCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp).clickable(enabled = controller != null && queueCount > 0) { controller?.seekToPreviousMediaItem() }
                 )
                 Icon(
                     if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (isPlaying) "Jeda" else "Putar",
-                    tint = Accent,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(30.dp).clickable(enabled = controller != null && queueCount > 0) {
                         if (controller?.isPlaying == true) controller?.pause() else controller?.play()
                     }
@@ -693,7 +750,7 @@ private fun RSoundsHome() {
                 Icon(
                     Icons.Default.SkipNext,
                     contentDescription = "Lagu berikutnya",
-                    tint = if (queueCount > 0) Accent else SecondaryText,
+                    tint = if (queueCount > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(24.dp).clickable(enabled = controller != null && queueCount > 0) { controller?.seekToNextMediaItem() }
                 )
             }
@@ -736,10 +793,10 @@ private fun TrackArtwork(uri: Uri?, modifier: Modifier = Modifier, fallbackIconS
         )
     } else {
         Box(
-            modifier = modifier.background(Accent.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+            modifier = modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent, modifier = Modifier.size(fallbackIconSize.dp))
+            Icon(Icons.Default.MusicNote, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(fallbackIconSize.dp))
         }
     }
 }
@@ -758,8 +815,8 @@ private fun BottomItem(label: String, icon: androidx.compose.ui.graphics.vector.
         modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(icon, contentDescription = label, tint = if (active) Accent else SecondaryText, modifier = Modifier.size(22.dp))
-        Text(label, color = if (active) Accent else SecondaryText, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+        Icon(icon, contentDescription = label, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+        Text(label, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -800,26 +857,26 @@ private fun PlaylistLibrary(tracks: List<AudioTrack>, modifier: Modifier = Modif
 
     Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("${playlists.size} PLAYLIST", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            Text("+ BUAT PLAYLIST", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            Text("${playlists.size} PLAYLIST", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("+ BUAT PLAYLIST", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clickable { playlistNameInput = ""; showCreate = true }.padding(8.dp))
         }
         if (playlists.isEmpty()) {
-            Column(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(16.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
-                Text("Belum ada playlist", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                Text("Buat playlist untuk mengelompokkan lagu lokal.", color = SecondaryText, fontSize = 12.sp)
+            Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(34.dp))
+                Text("Belum ada playlist", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                Text("Buat playlist untuk mengelompokkan lagu lokal.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             }
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(playlists.keys.toList(), key = { it }) { name ->
-                    Row(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).clickable { openedPlaylist = name; addingTracks = false }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(24.dp))
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(14.dp)).clickable { openedPlaylist = name; addingTracks = false }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(name, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            Text("${playlists[name].orEmpty().size} lagu tersimpan", color = SecondaryText, fontSize = 10.sp)
+                            Text(name, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${playlists[name].orEmpty().size} lagu tersimpan", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         }
-                        Text("BUKA", color = Accent, fontSize = 10.sp)
+                        Text("BUKA", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
                     }
                 }
             }
@@ -828,13 +885,13 @@ private fun PlaylistLibrary(tracks: List<AudioTrack>, modifier: Modifier = Modif
 
     if (showCreate) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { showCreate = false }) {
-            Surface(color = SurfaceColor, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
-                    Text("Buat playlist", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("Buat playlist", color = MaterialTheme.colorScheme.onBackground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     androidx.compose.material3.OutlinedTextField(value = playlistNameInput, onValueChange = { playlistNameInput = it }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), label = { Text("Nama playlist") })
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                        Text("BATAL", color = SecondaryText, modifier = Modifier.clickable { showCreate = false }.padding(10.dp))
-                        Text("SIMPAN", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                        Text("BATAL", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.clickable { showCreate = false }.padding(10.dp))
+                        Text("SIMPAN", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
                             val name = playlistNameInput.trim()
                             if (name.isNotEmpty() && !playlists.containsKey(name)) {
                                 save(playlists + (name to emptyList()))
@@ -852,30 +909,30 @@ private fun PlaylistLibrary(tracks: List<AudioTrack>, modifier: Modifier = Modif
         val savedUris = playlists[name].orEmpty()
         val savedTracks = savedUris.mapNotNull { uri -> tracks.firstOrNull { it.uri.toString() == uri } }
         androidx.compose.ui.window.Dialog(onDismissRequest = { openedPlaylist = null; addingTracks = false }) {
-            Surface(color = SurfaceColor, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
+            Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
                 Column(Modifier.fillMaxSize().padding(16.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(name, color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                            Text("${savedTracks.size} lagu tersedia di perangkat", color = SecondaryText, fontSize = 10.sp)
+                            Text(name, color = MaterialTheme.colorScheme.onBackground, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("${savedTracks.size} lagu tersedia di perangkat", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         }
-                        Text("TUTUP", color = Accent, fontSize = 10.sp, modifier = Modifier.clickable { openedPlaylist = null; addingTracks = false }.padding(6.dp))
+                        Text("TUTUP", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, modifier = Modifier.clickable { openedPlaylist = null; addingTracks = false }.padding(6.dp))
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("PUTAR", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onPlay(savedTracks) }.padding(8.dp))
-                        Text("TAMBAH LAGU", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { addingTracks = !addingTracks }.padding(8.dp))
+                        Text("PUTAR", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onPlay(savedTracks) }.padding(8.dp))
+                        Text("TAMBAH LAGU", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { addingTracks = !addingTracks }.padding(8.dp))
                         Text("HAPUS PLAYLIST", color = Color(0xFFFF8A8A), fontSize = 9.sp, modifier = Modifier.clickable { save(playlists - name); openedPlaylist = null }.padding(8.dp))
                     }
                     if (addingTracks) {
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             items(tracks, key = { it.id }) { track ->
                                 val exists = track.uri.toString() in savedUris
-                                Row(Modifier.fillMaxWidth().background(Background, RoundedCornerShape(9.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, RoundedCornerShape(9.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(track.title, color = PrimaryText, fontSize = 12.sp, maxLines = 1)
-                                        Text(track.artist, color = SecondaryText, fontSize = 10.sp, maxLines = 1)
+                                        Text(track.title, color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp, maxLines = 1)
+                                        Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
                                     }
-                                    Text(if (exists) "ADA" else "+ TAMBAH", color = if (exists) SecondaryText else Accent, fontSize = 10.sp,
+                                    Text(if (exists) "ADA" else "+ TAMBAH", color = if (exists) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary, fontSize = 10.sp,
                                         modifier = Modifier.clickable(enabled = !exists) { save(playlists + (name to (savedUris + track.uri.toString()))) }.padding(7.dp))
                                 }
                             }
@@ -883,10 +940,10 @@ private fun PlaylistLibrary(tracks: List<AudioTrack>, modifier: Modifier = Modif
                     } else {
                         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             items(savedTracks, key = { it.id }) { track ->
-                                Row(Modifier.fillMaxWidth().background(Background, RoundedCornerShape(9.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background, RoundedCornerShape(9.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(track.title, color = PrimaryText, fontSize = 12.sp, maxLines = 1)
-                                        Text(track.artist, color = SecondaryText, fontSize = 10.sp, maxLines = 1)
+                                        Text(track.title, color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp, maxLines = 1)
+                                        Text(track.artist, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1)
                                     }
                                     Text("HAPUS", color = Color(0xFFFF8A8A), fontSize = 10.sp, modifier = Modifier.clickable {
                                         save(playlists + (name to savedUris.filterNot { it == track.uri.toString() }))
@@ -917,49 +974,49 @@ private fun LibraryBrowser(tracks: List<AudioTrack>, modifier: Modifier = Modifi
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Semua", "Artis", "Album", "Folder").forEach { item ->
                 val active = category == item
-                Text(item, color = if (active) Color.White else SecondaryText, fontSize = 11.sp,
-                    modifier = Modifier.background(if (active) Accent else SurfaceColor, RoundedCornerShape(20.dp))
+                Text(item, color = if (active) Color.White else MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp,
+                    modifier = Modifier.background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
                         .clickable { category = item; selectedGroup = null }
                         .padding(horizontal = 13.dp, vertical = 9.dp))
             }
         }
         if (category != "Semua" && selectedGroup == null) {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (groups.isEmpty()) item { Text("Belum ada data \${category.lowercase()}.", color = SecondaryText, modifier = Modifier.padding(16.dp)) }
+                if (groups.isEmpty()) item { Text("Belum ada data \${category.lowercase()}.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
                 items(groups.keys.toList(), key = { it }) { group ->
-                    Row(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(13.dp))
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
                         .clickable { selectedGroup = group }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (category == "Folder") {
-                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Accent, modifier = Modifier.size(40.dp))
+                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(40.dp))
                         } else {
                             val representativeArtwork = groups[group].orEmpty().firstOrNull()?.artworkUri
                             TrackArtwork(representativeArtwork, Modifier.size(48.dp), 22)
                         }
                         Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                            Text(group, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("\${groups[group].orEmpty().size} lagu", color = SecondaryText, fontSize = 10.sp)
+                            Text(group, color = MaterialTheme.colorScheme.onBackground, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("\${groups[group].orEmpty().size} lagu", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         }
-                        Text("BUKA", color = Accent, fontSize = 10.sp)
+                        Text("BUKA", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp)
                     }
                 }
             }
         } else {
             if (category != "Semua") {
                 Row(Modifier.fillMaxWidth().clickable { selectedGroup = null }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹  \$selectedGroup", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("‹  \$selectedGroup", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (visibleTracks.isEmpty()) item { Text("Perpustakaan masih kosong. Pindai musik lokal terlebih dahulu.", color = SecondaryText, modifier = Modifier.padding(16.dp)) }
+                if (visibleTracks.isEmpty()) item { Text("Perpustakaan masih kosong. Pindai musik lokal terlebih dahulu.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
                 items(visibleTracks, key = { it.id }) { track ->
-                    Row(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(13.dp))
+                    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(13.dp))
                         .clickable { onPlay(track) }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                         TrackArtwork(track.artworkUri, Modifier.size(40.dp), 20)
                         Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                            Text(track.title, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("\${track.artist} • \${track.album}", color = SecondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(track.title, color = MaterialTheme.colorScheme.onBackground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("\${track.artist} • \${track.album}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(formatDuration(track.durationMs), color = SecondaryText, fontSize = 10.sp)
+                        Text(formatDuration(track.durationMs), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                     }
                 }
             }
