@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
@@ -142,6 +143,18 @@ private fun RSoundsHome() {
     var showQueue by remember { mutableStateOf(false) }
     var currentAlbum by remember { mutableStateOf("") }
     var currentArtworkUri by remember { mutableStateOf<Uri?>(null) }
+    var currentTrackUri by remember { mutableStateOf<Uri?>(null) }
+    val favoritePrefs = remember { context.getSharedPreferences("rsounds_favorites", android.content.Context.MODE_PRIVATE) }
+    var favoriteUris by remember { mutableStateOf(favoritePrefs.getStringSet("uris", emptySet())?.toSet() ?: emptySet()) }
+    val displayedTracks = if (selectedTab == "Favorites") localTracks.filter { it.uri.toString() in favoriteUris } else localTracks
+
+    fun toggleFavorite(uri: Uri?) {
+        if (uri == null) return
+        val updated = favoriteUris.toMutableSet()
+        if (!updated.add(uri.toString())) updated.remove(uri.toString())
+        favoriteUris = updated
+        favoritePrefs.edit().putStringSet("uris", updated).apply()
+    }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var libraryMessage by remember { mutableStateOf("Tekan Pindai musik untuk membaca koleksi audio perangkat.") }
 
@@ -238,6 +251,7 @@ private fun RSoundsHome() {
                 currentArtist = mediaItem?.mediaMetadata?.artist?.toString() ?: ""
                 currentAlbum = mediaItem?.mediaMetadata?.albumTitle?.toString() ?: ""
                 currentArtworkUri = mediaItem?.mediaMetadata?.artworkUri
+                currentTrackUri = mediaItem?.localConfiguration?.uri
                 queueVersion++
                 currentIndex = activeController?.currentMediaItemIndex ?: -1
                 queueCount = activeController?.mediaItemCount ?: 0
@@ -315,6 +329,7 @@ private fun RSoundsHome() {
         queueVersion++
         currentAlbum = localTracks[index].album
         currentArtworkUri = localTracks[index].artworkUri
+        currentTrackUri = localTracks[index].uri
         playbackError = null
     }
 
@@ -335,6 +350,10 @@ private fun RSoundsHome() {
                         Text(currentTitle, color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(currentArtist, color = SecondaryText, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
                         if (currentAlbum.isNotBlank()) Text(currentAlbum, color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                            Icon(if (currentTrackUri?.toString() in favoriteUris) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if (currentTrackUri?.toString() in favoriteUris) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.size(25.dp).clickable(enabled = currentTrackUri != null) { toggleFavorite(currentTrackUri) })
+                            Text(if (currentTrackUri?.toString() in favoriteUris) "Tersimpan di Favorit" else "Tambahkan ke Favorit", color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToPreviousMediaItem() })
@@ -424,7 +443,7 @@ private fun RSoundsHome() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("${localTracks.size} LAGU", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(if (selectedTab == "Favorites") "${displayedTracks.size} FAVORIT" else "${localTracks.size} LAGU", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(
                     "PILIH FILE",
                     color = SecondaryText,
@@ -437,19 +456,19 @@ private fun RSoundsHome() {
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (localTracks.isEmpty()) {
+                if (displayedTracks.isEmpty()) {
                     item {
                         Column(
                             modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(18.dp)).padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
-                            Text("Perpustakaan masih kosong", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-                            Text("Pindai musik lokal untuk menampilkan lagu di sini.", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text(if (selectedTab == "Favorites") "Belum ada lagu favorit" else "Perpustakaan masih kosong", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                            Text(if (selectedTab == "Favorites") "Ketuk ikon hati pada lagu untuk menyimpannya di sini." else "Pindai musik lokal untuk menampilkan lagu di sini.", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
                 } else {
-                    items(localTracks, key = { it.id }) { track ->
+                    items(displayedTracks, key = { it.id }) { track ->
                         val trackIndex = localTracks.indexOf(track)
                         Row(
                             modifier = Modifier.fillMaxWidth()
@@ -464,6 +483,7 @@ private fun RSoundsHome() {
                                 Text("${track.artist} • ${track.album}", color = SecondaryText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             Text(formatDuration(track.durationMs), color = SecondaryText, fontSize = 10.sp)
+                            Icon(if (track.uri.toString() in favoriteUris) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if (track.uri.toString() in favoriteUris) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.padding(start = 10.dp).size(21.dp).clickable { toggleFavorite(track.uri) })
                         }
                     }
                 }
@@ -515,6 +535,7 @@ private fun RSoundsHome() {
                 BottomItem("Home", Icons.Default.Home, selectedTab) { selectedTab = "Home" }
                 BottomItem("Search", Icons.Default.Search, selectedTab) { selectedTab = "Search" }
                 BottomItem("Library", Icons.Default.LibraryMusic, selectedTab) { selectedTab = "Library" }
+                BottomItem("Favorites", Icons.Default.FavoriteBorder, selectedTab) { selectedTab = "Favorites" }
             }
         }
     }
