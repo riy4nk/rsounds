@@ -137,6 +137,8 @@ private fun RSoundsHome() {
     var currentTitle by remember { mutableStateOf("Belum ada lagu") }
     var currentArtist by remember { mutableStateOf("Pilih musik dari perangkat") }
     var isPlaying by remember { mutableStateOf(false) }
+    var shuffleEnabled by remember { mutableStateOf(false) }
+    var repeatMode by remember { mutableStateOf(Player.REPEAT_MODE_OFF) }
     var currentIndex by remember { mutableStateOf(-1) }
     var queueCount by remember { mutableStateOf(0) }
     var queueVersion by remember { mutableStateOf(0) }
@@ -260,6 +262,14 @@ private fun RSoundsHome() {
                 isPlaying = playing
             }
 
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
+                shuffleEnabled = shuffleModeEnabled
+            }
+
+            override fun onRepeatModeChanged(repeatModeValue: Int) {
+                repeatMode = repeatModeValue
+            }
+
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 currentTitle = mediaItem?.mediaMetadata?.title?.toString() ?: "Tidak ada lagu"
                 currentArtist = mediaItem?.mediaMetadata?.artist?.toString() ?: ""
@@ -289,6 +299,8 @@ private fun RSoundsHome() {
         }
         activeController?.addListener(listener)
         isPlaying = activeController?.isPlaying == true
+        shuffleEnabled = activeController?.shuffleModeEnabled == true
+        repeatMode = activeController?.repeatMode ?: Player.REPEAT_MODE_OFF
         queueCount = activeController?.mediaItemCount ?: 0
         onDispose { activeController?.removeListener(listener) }
     }
@@ -412,7 +424,29 @@ private fun RSoundsHome() {
                             Text(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) "Tersimpan di Favorit" else "Tambahkan ke Favorit", color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
-                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                    Row(modifier = Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (shuffleEnabled) "SHUFFLE AKTIF" else "SHUFFLE", color = if (shuffleEnabled) Accent else SecondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable(enabled = controller != null) {
+                                val next = !(controller?.shuffleModeEnabled ?: false)
+                                controller?.shuffleModeEnabled = next
+                                shuffleEnabled = next
+                            }.padding(10.dp))
+                        Text(when (repeatMode) {
+                            Player.REPEAT_MODE_ONE -> "ULANGI: SATU"
+                            Player.REPEAT_MODE_ALL -> "ULANGI: SEMUA"
+                            else -> "ULANGI: MATI"
+                        }, color = if (repeatMode == Player.REPEAT_MODE_OFF) SecondaryText else Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable(enabled = controller != null) {
+                                val next = when (controller?.repeatMode ?: Player.REPEAT_MODE_OFF) {
+                                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ONE
+                                    Player.REPEAT_MODE_ONE -> Player.REPEAT_MODE_ALL
+                                    else -> Player.REPEAT_MODE_OFF
+                                }
+                                controller?.repeatMode = next
+                                repeatMode = next
+                            }.padding(10.dp))
+                    }
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToPreviousMediaItem() })
                         Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (isPlaying) "Jeda" else "Putar", tint = Accent, modifier = Modifier.size(58.dp).clickable(enabled = queueCount > 0) { if (controller?.isPlaying == true) controller?.pause() else controller?.play() })
                         Icon(Icons.Default.SkipNext, contentDescription = "Lagu berikutnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToNextMediaItem() })
