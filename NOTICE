@@ -1,0 +1,29 @@
+RSOUNDS — THIRD-PARTY ATTRIBUTION AND MODIFICATION NOTICE
+
+RSOUNDS adopts and adapts functional source code from the rym-usix project.
+This notice is provided to preserve upstream attribution; it does not claim
+ownership of upstream work.
+
+rym-usix
+Maintained by riy4nk.
+Repository: https://github.com/riy4nk/rym-usix
+
+rym-usix is derived from Blazify:
+Copyright (C) 2026 Blazify
+
+Blazify is based on the Metrolist project
+(https://github.com/MetrolistGroup/Metrolist), which is itself based on
+InnerTune.
+
+The upstream projects' applicable copyright notices and license notices
+must be retained in files where they appear. This project is licensed under
+the GNU General Public License, version 3 or (at your option) any later
+version. See LICENSE for the full license text.
+
+RSOUNDS modifications and adaptations must be identified as modifications,
+with the relevant copyright notices and dates, as required by GPL-3.0.
+
+The RSOUNDS product identity, original RSOUNDS UI, visual design, theme,
+branding, and original assets are maintained separately and are not claimed
+to be upstream rym-usix artwork or branding. Third-party components and
+assets may have their own licenses; consult their individual notices.
