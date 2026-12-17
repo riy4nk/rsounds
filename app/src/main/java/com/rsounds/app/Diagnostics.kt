@@ -40,4 +40,25 @@ object DiagnosticsLog {
 
     fun read(context: Context): List<String> = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_EVENTS, "").orEmpty().split("\n---\n").filter { it.isNotBlank() }
     fun clear(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_EVENTS).apply() }
+
+    fun createReport(context: Context): String {
+        val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+        val versionName = packageInfo.versionName ?: "unknown"
+        val versionCode = if (android.os.Build.VERSION.SDK_INT >= 28) packageInfo.longVersionCode else packageInfo.versionCode.toLong()
+        val safeEvents = read(context).map { entry ->
+            entry.replace(Regex("(?i)(content://|file://)\\\\S+"), "[URI disembunyikan]")
+                .replace(Regex("/(storage|sdcard|data/user)/\\\\S+"), "[path disembunyikan]")
+        }
+        return buildString {
+            appendLine("RSOUNDS BUG REPORT")
+            appendLine("Version: $versionName ($versionCode)")
+            appendLine("Android: ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
+            appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+            appendLine("Generated: ${SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())}")
+            appendLine()
+            appendLine("DIAGNOSTIC EVENTS (${safeEvents.size})")
+            if (safeEvents.isEmpty()) appendLine("No diagnostic events recorded.")
+            else safeEvents.forEach { appendLine(it); appendLine("---") }
+        }
+    }
 }
