@@ -881,8 +881,12 @@ private fun LibraryBrowser(tracks: List<AudioTrack>, modifier: Modifier = Modifi
                 items(groups.keys.toList(), key = { it }) { group ->
                     Row(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(13.dp))
                         .clickable { selectedGroup = group }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (category == "Album") Icons.Default.Album else if (category == "Folder") Icons.Default.FolderOpen else Icons.Default.MusicNote,
-                            contentDescription = null, tint = Accent, modifier = Modifier.size(23.dp))
+                        if (category == "Folder") {
+                            Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Accent, modifier = Modifier.size(40.dp))
+                        } else {
+                            val representativeArtwork = groups[group].orEmpty().firstOrNull()?.artworkUri
+                            TrackArtwork(representativeArtwork, Modifier.size(48.dp), 22)
+                        }
                         Column(Modifier.weight(1f).padding(start = 11.dp)) {
                             Text(group, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("\${groups[group].orEmpty().size} lagu", color = SecondaryText, fontSize = 10.sp)
