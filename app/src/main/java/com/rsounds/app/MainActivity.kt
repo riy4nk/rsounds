@@ -148,7 +148,11 @@ private fun RSoundsHome() {
     var currentTrackUri by remember { mutableStateOf<Uri?>(null) }
     val favoritePrefs = remember { context.getSharedPreferences("rsounds_favorites", android.content.Context.MODE_PRIVATE) }
     var favoriteUris by remember { mutableStateOf(favoritePrefs.getStringSet("uris", emptySet())?.toSet() ?: emptySet()) }
-    val displayedTracks = if (selectedTab == "Favorites") localTracks.filter { it.uri.toString() in favoriteUris } else localTracks
+    var searchQuery by remember { mutableStateOf("") }
+    val displayedTracks = localTracks.filter { track ->
+        (selectedTab != "Favorites" || track.uri.toString() in favoriteUris) &&
+        (selectedTab != "Search" || searchQuery.isBlank() || track.title.contains(searchQuery, true) || track.artist.contains(searchQuery, true) || track.album.contains(searchQuery, true))
+    }
 
     fun toggleFavorite(uri: Uri?) {
         if (uri == null) return
@@ -370,6 +374,15 @@ private fun RSoundsHome() {
                             }
                         }
                     }
+                    Text("BAGIKAN LAPORAN", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                        val report = DiagnosticsLog.createReport(context)
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, "RSOUNDS Bug Report")
+                            putExtra(Intent.EXTRA_TEXT, report)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Bagikan laporan RSOUNDS"))
+                    }.padding(top = 12.dp))
                     Text("HAPUS RIWAYAT", color = Color(0xFFFF8A8A), fontSize = 11.sp, modifier = Modifier.clickable { DiagnosticsLog.clear(context); diagnosticsRefresh++ }.padding(top = 12.dp))
                 }
             }
@@ -459,6 +472,16 @@ private fun RSoundsHome() {
                     modifier = Modifier.clickable { showDiagnostics = true; diagnosticsRefresh++ }.padding(8.dp))
             }
 
+            if (selectedTab == "Search") {
+                androidx.compose.material3.OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    singleLine = true,
+                    label = { Text("Cari judul, artis, atau album") }
+                )
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -484,7 +507,7 @@ private fun RSoundsHome() {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (selectedTab == "Favorites") "${displayedTracks.size} FAVORIT" else "${localTracks.size} LAGU", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(if (selectedTab == "Favorites") "${displayedTracks.size} FAVORIT" else if (selectedTab == "Search") "${displayedTracks.size} HASIL" else "${localTracks.size} LAGU", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(
                     "PILIH FILE",
                     color = SecondaryText,
