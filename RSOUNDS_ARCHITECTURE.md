@@ -688,3 +688,79 @@ Build #44 (implementasi tema dasar): https://github.com/riy4nk/rsounds/actions/r
 
 Catatan: Build #45 membangun commit dokumentasi setelah perubahan tema pada Build #44. Konfirmasi pengguna atas Build #45 dicatat sebagai verifikasi APK yang diuji, sementara cakupan fitur yang dinyatakan lulus tetap dibatasi pada fondasi tema yang memang tersedia.
 
+
+
+---
+
+## 12. Keputusan migrasi fitur RYM-USIX — 18 Desember 2026
+
+### 12.1 Keputusan produk
+
+Mulai keputusan ini, RYM-USIX menjadi **baseline fungsional utama RSOUNDS**. Sasaran migrasi bukan mengambil beberapa fitur pilihan, melainkan mencapai cakupan kemampuan fungsional RYM-USIX secara menyeluruh, kemudian mengembangkan fitur tambahan RSOUNDS.
+
+Yang diadopsi:
+- Seluruh kemampuan fungsional yang relevan dari RYM-USIX, termasuk playback, library lokal/online, pencarian, antrean, playlist, download/offline, lirik, audio effects, podcast, recognition, statistik, backup/restore, integrasi perangkat, dan fitur sosial.
+- Perilaku, aturan bisnis, model domain, serta alur data yang diperlukan agar kemampuan tersebut bekerja.
+- Penanganan error, persistensi, background services, dan pengujian yang relevan.
+
+Yang tidak diadopsi:
+- UI/UX, layout, screen composition, navigasi visual, tema, palet warna, typography, animasi visual, ikon, ilustrasi, logo, font, screenshot, dan aset branding RYM-USIX.
+- Identitas aplikasi, application ID, signing identity, nama produk, dan konfigurasi distribusi RYM-USIX.
+- Fitur yang tidak kompatibel dengan tujuan RSOUNDS atau tidak dapat digunakan secara legal/teknis; item seperti ini harus dicatat sebagai pengecualian, bukan dihilangkan diam-diam.
+
+RSOUNDS mempertahankan identitas dan design system sendiri. Seluruh fitur baru harus dihubungkan ke UI RSOUNDS, bukan membawa layar RYM-USIX.
+
+### 12.2 Strategi migrasi teknis
+
+Migrasi dilakukan sebagai **porting fungsional bertahap**, bukan menimpa seluruh repository RSOUNDS sekaligus.
+
+1. Audit seluruh source tree RYM-USIX dan petakan setiap subsystem, dependensi, service, database, permission, manifest entry, konfigurasi build, serta test.
+2. Buat matriks fitur RYM-USIX → modul RSOUNDS → status migrasi → bukti build/test.
+3. Pisahkan domain/data/playback/integrasi dari UI dan aset upstream.
+4. Port subsystem secara bertahap dengan package, namespace, application ID, dan lifecycle RSOUNDS.
+5. Adaptasikan persistence/database dan migrasi skema; jangan menghapus data lokal pengguna tanpa strategi migrasi/backup.
+6. Integrasikan tiap subsystem ke UI RSOUNDS sendiri.
+7. Jalankan build, unit tests, lint, lalu tes perangkat untuk tiap milestone; tes regresi semua fitur playback yang sudah ada.
+8. Catat status secara jujur: Planned, Audited, Porting, Integrated, Build Passed, Device Tested.
+
+Jangan menganggap klaim "RYM-USIX berjalan baik" sebagai bukti bahwa hasil port ke RSOUNDS otomatis berjalan. Perbedaan namespace, manifest, Gradle, dependency versions, services, database, permission, dan device lifecycle tetap memerlukan validasi ulang.
+
+### 12.3 Kelompok subsystem yang wajib diaudit dan dimigrasikan
+
+- Core/domain models dan data persistence (Room, DataStore/Preferences, converters, repositories).
+- Local library, MediaStore, folder scanning, metadata/tag overrides, albums/artists.
+- Online catalog/source adapters, search, browse, recommendations, charts, artist/album/playlist pages.
+- Playback engine, MediaSession, queue types, persistence, background service, audio focus, output routing.
+- Download manager, download service, cache, offline index, storage policy.
+- Playlist creation/import/export/share dan history/favorites.
+- Lyrics providers, synchronization, translation/romanization, resync.
+- Equalizer, audio processors, presets, AutoEQ, volume normalization, silence skipping, tempo/pitch, spatial effects.
+- Podcast browsing, playback, and per-show speed.
+- Music recognition and its foreground/service lifecycle.
+- Sleep timer, alarms, Quick Settings tiles, widgets, Android Auto, Cast variants.
+- Listen Together protocol/client/server integration and external backend dependencies.
+- Statistics, scrobbling, Wrapped, integrations, backup/restore, diagnostics, updater, localization, accessibility.
+- Build flavors, signing separation, release automation, and tests.
+
+Setiap fitur harus ditandai apakah dapat dipindahkan langsung, perlu adaptasi, perlu layanan/backend eksternal, memerlukan kredensial, atau dikecualikan.
+
+### 12.4 Lisensi dan atribusi — wajib sebelum menyalin kode
+
+Repository RYM-USIX menyertakan GNU General Public License v3.0 dan NOTICE yang menyatakan RYM-USIX merupakan turunan Blazify, yang berbasis Metrolist/InnerTune. Karena itu:
+- Menyalin atau mengadaptasi kode RYM-USIX yang dilindungi hak cipta berarti kewajiban lisensi GPL-3.0 harus dipenuhi untuk karya turunan yang didistribusikan.
+- Jika RSOUNDS mengambil kode tersebut, distribusi RSOUNDS harus mematuhi GPL-3.0, termasuk menyertakan lisensi dan mempertahankan pemberitahuan hak cipta/atribusi yang relevan, menandai perubahan, serta menyediakan Corresponding Source sesuai ketentuan GPL.
+- Tidak boleh menghapus atau menyamarkan NOTICE upstream.
+- UI, aset, dan branding RYM-USIX tetap dikecualikan dari porting sesuai keputusan produk, tetapi pengecualian itu tidak menghapus kewajiban GPL atas kode yang digunakan.
+- Jika pemilik proyek ingin mempertahankan lisensi lain atau kode tertutup, jangan menyalin kode GPL; implementasikan perilaku/fitur secara independen berdasarkan spesifikasi fungsional dan pastikan tidak menyalin ekspresi kode berhak cipta.
+- Audit lisensi dependency, API, layanan eksternal, dan aset dilakukan terpisah. Jangan menganggap semua komponen memiliki lisensi yang sama.
+
+**Status lisensi RSOUNDS: keputusan belum dikunci.** Sebelum porting source code GPL dimulai, pemilik proyek harus memilih menerima GPL-3.0 untuk RSOUNDS atau memilih implementasi independen tanpa menyalin kode GPL. Ini adalah gerbang wajib, bukan alasan untuk mengurangi cakupan fitur.
+
+### 12.5 Aturan keberhasilan migrasi
+
+- Cakupan target adalah seluruh fitur RYM-USIX yang relevan, bukan hanya fitur yang mudah dipindahkan.
+- Tidak ada fitur yang boleh ditandai selesai hanya karena source file sudah disalin.
+- Fitur berstatus Integrated belum berarti Build Passed atau Device Tested.
+- Semua fitur RSOUNDS yang sudah diuji sebelumnya harus melewati regression test setelah subsystem terkait diganti.
+- Fitur online dan download harus mematuhi ketentuan sumber, hak akses, DRM, dan izin penyimpanan.
+- UI/UX RSOUNDS dan design system RSOUNDS tetap menjadi satu-satunya identitas visual aplikasi.
