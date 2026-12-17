@@ -472,28 +472,39 @@ RSOUNDS belum menetapkan lisensi pada tahap ini. Keputusan lisensi harus dibuat 
 
 ## 10. Status proyek terkini
 
-### Fondasi yang sudah tersedia
+Status berikut mencerminkan source code di branch `main`, hasil GitHub Actions, dan pengujian langsung yang telah dikonfirmasi pengguna. Status **Tested** hanya diberikan setelah APK berhasil dipasang dan fungsi diuji di perangkat.
+
+### Fondasi dan build
 - [x] Repository utama `riy4nk/rsounds` dan dokumentasi arsitektur.
-- [x] Proyek Android Kotlin dengan Jetpack Compose.
-- [x] Workflow GitHub Actions untuk build Debug.
-- [x] APK Debug fondasi berhasil dibuat dan dipasang untuk memeriksa tampilan.
-- [x] Pemilihan file audio lokal dan pemutaran M4A telah diuji langsung oleh pengguna.
+- [x] Android Kotlin, Jetpack Compose, Media3, dan MediaSessionService.
+- [x] GitHub Actions untuk build APK Debug.
+- [x] APK Debug berhasil dibangun, dipasang, dan diuji di perangkat.
+- [x] Pemutaran file audio lokal termasuk M4A.
 
-### Implementasi terbaru — menunggu build dan pengujian perangkat
-- [x] Media3 MediaSessionService dan MediaController.
-- [x] Pemindaian koleksi audio melalui MediaStore dengan izin runtime.
+### Fitur yang sudah diimplementasikan dan diuji
+- [x] Pemindaian musik lokal melalui MediaStore.
 - [x] Daftar lagu dengan judul, artis, album, dan durasi.
-- [x] Memutar lagu dari daftar dan memuat koleksi sebagai antrean.
-- [x] Kontrol previous, play/pause, dan next di mini-player.
-- [ ] Build CI terbaru berhasil.
-- [ ] Notifikasi media dan kontrol layar kunci diuji di perangkat.
-- [ ] Pemindaian, metadata, antrean, serta next/previous diuji di perangkat.
+- [x] Pemutaran dari daftar dan kontrol previous, play/pause, next.
+- [x] Queue: melihat antrean, menghapus lagu, dan mengurutkan ulang.
+- [x] Notifikasi media dan kontrol pemutaran latar belakang.
+- [x] Artwork pada pemutar serta daftar album dan artis.
+- [x] Library berdasarkan lagu, artis, album, dan folder.
+- [x] Favorit lokal.
+- [x] Playlist lokal: membuat, membuka, menambah, memutar, menghapus lagu, dan menghapus playlist.
+- [x] Pencarian musik lokal.
+- [x] Shuffle dan mode repeat: mati, satu lagu, dan semua lagu.
+- [x] Pusat diagnostik, pencatatan error, dan ekspor Bug Report.
+- [x] Sleep Timer: preset dan durasi khusus, hitung mundur, serta pembatalan timer.
+- [x] Build #42 berhasil dipasang dan seluruh fitur yang diuji pengguna dilaporkan berjalan normal; Sleep Timer termasuk pengujian terbaru.
 
-### Belum diimplementasikan
+### Belum diimplementasikan / belum dikonfirmasi
 - [ ] Integrasi musik online.
-- [ ] Download manager dan pemutaran offline untuk sumber yang diizinkan.
-- [ ] Lirik, equalizer, widget, Android Auto, dan fitur lanjutan lainnya.
+- [ ] Download manager dan pemutaran offline untuk sumber yang mengizinkan.
+- [ ] Lirik dan sinkronisasi.
+- [ ] Equalizer dan efek audio.
+- [ ] Widget dan Android Auto.
+- [ ] Fitur lanjutan lain pada roadmap.
 
-Status `Implemented` pada source code tidak sama dengan `Tested`; tandai fitur selesai diuji hanya setelah build dan pengujian perangkat berhasil.
+Status fitur harus diperbarui setelah perubahan nyata. `Implemented` berarti kode tersedia; `Tested` berarti build terkait berhasil dan fitur telah diuji di perangkat; `Released` hanya untuk versi yang benar-benar diterbitkan.
 
 **Prinsip akhir:** RSOUNDS harus kecil dalam beban, besar dalam kemampuan, modular dalam kode, dan jujur dalam setiap klaim fiturnya.
