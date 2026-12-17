@@ -675,3 +675,16 @@ Setiap tahap wajib melewati:
 - [ ] Build dan pengujian perangkat untuk perubahan berikutnya — menunggu implementasi.
 
 Dokumen ini adalah keputusan arsitektur dan roadmap. Penulisan dokumen tidak berarti fitur tampilan baru sudah tersedia di APK.
+
+### 11.9 Catatan pengujian perangkat — Build #45
+
+- [x] GitHub Actions Build #45 selesai dengan status `success`.
+- [x] Pengguna mengonfirmasi APK Build #45 selesai dipasang dan diuji.
+- [x] Fondasi tema Light/Dark bergaya netral ChatGPT dinyatakan lolos pengujian pengguna pada build tersebut.
+- [ ] Sistem palet aksen lengkap, Pure Black OLED, dynamic artwork, preview Look & Feel, dan pengaturan animasi masih merupakan pekerjaan berikutnya; jangan dianggap selesai hanya karena Build #45 lolos.
+
+Build #45: https://github.com/riy4nk/rsounds/actions/runs/50167674814
+Build #44 (implementasi tema dasar): https://github.com/riy4nk/rsounds/actions/runs/50166940011
+
+Catatan: Build #45 membangun commit dokumentasi setelah perubahan tema pada Build #44. Konfirmasi pengguna atas Build #45 dicatat sebagai verifikasi APK yang diuji, sementara cakupan fitur yang dinyatakan lulus tetap dibatasi pada fondasi tema yang memang tersedia.
+
