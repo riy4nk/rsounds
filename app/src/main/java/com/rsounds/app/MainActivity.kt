@@ -236,7 +236,7 @@ private fun RSoundsHome() {
         controllerFuture.addListener({
             try {
                 controller = controllerFuture.get()
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 playbackError = "Layanan pemutar tidak dapat dihubungkan."
                 DiagnosticsLog.record(context, "PLAYER_CONNECTION", "Gagal menghubungkan layanan pemutar", e)
             }
