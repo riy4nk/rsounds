@@ -1,7 +1,11 @@
 package com.rsounds.app
 
+import android.content.ComponentName
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,10 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,9 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executor
 
 private val Background = Color(0xFF0B0A12)
 private val SurfaceColor = Color(0xFF171522)
@@ -81,14 +88,38 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun RSoundsHome() {
     val context = LocalContext.current
-    val player = remember { ExoPlayer.Builder(context).build() }
+    val sessionToken = remember {
+        SessionToken(context, ComponentName(context, PlaybackService::class.java))
+    }
+    val controllerFuture: ListenableFuture<MediaController> = remember {
+        MediaController.Builder(context, sessionToken).buildAsync()
+    }
+    val mainExecutor = remember {
+        val handler = Handler(Looper.getMainLooper())
+        Executor { command -> handler.post(command) }
+    }
+    var controller by remember { mutableStateOf<MediaController?>(null) }
     var selectedTab by remember { mutableStateOf("Home") }
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedName by remember { mutableStateOf("Belum ada lagu") }
     var isPlaying by remember { mutableStateOf(false) }
     var playbackError by remember { mutableStateOf<String?>(null) }
 
-    DisposableEffect(player) {
+    DisposableEffect(controllerFuture) {
+        controllerFuture.addListener({
+            try {
+                controller = controllerFuture.get()
+            } catch (_: Exception) {
+                playbackError = "Layanan pemutar tidak dapat dihubungkan."
+            }
+        }, mainExecutor)
+        onDispose {
+            MediaController.releaseFuture(controllerFuture)
+        }
+    }
+
+    DisposableEffect(controller) {
+        val activeController = controller
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
@@ -99,10 +130,27 @@ private fun RSoundsHome() {
                 isPlaying = false
             }
         }
-        player.addListener(listener)
+        activeController?.addListener(listener)
+        isPlaying = activeController?.isPlaying == true
         onDispose {
-            player.removeListener(listener)
-            player.release()
+            activeController?.removeListener(listener)
+        }
+    }
+
+    LaunchedEffect(controller, selectedUri, selectedName) {
+        val activeController = controller
+        val uri = selectedUri
+        if (activeController != null && uri != null) {
+            activeController.setMediaItem(
+                MediaItem.Builder()
+                    .setUri(uri)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder().setTitle(selectedName).build()
+                    )
+                    .build()
+            )
+            activeController.prepare()
+            activeController.play()
         }
     }
 
@@ -113,7 +161,7 @@ private fun RSoundsHome() {
             try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             } catch (_: SecurityException) {
                 // Some document providers do not offer persistable permissions.
@@ -122,12 +170,9 @@ private fun RSoundsHome() {
                 val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (cursor.moveToFirst() && column >= 0) cursor.getString(column) else null
             } ?: uri.lastPathSegment ?: "Audio"
-            selectedUri = uri
             selectedName = name
+            selectedUri = uri
             playbackError = null
-            player.setMediaItem(MediaItem.fromUri(uri))
-            player.prepare()
-            player.play()
         }
     }
 
@@ -195,7 +240,7 @@ private fun RSoundsHome() {
                                 color = PrimaryText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                if (selectedUri == null) "Pilih file audio dari penyimpanan perangkat. RSOUNDS akan memutarnya langsung." else "File audio sudah dipilih. Tekan Putar pada pemutar di bawah.",
+                                if (selectedUri == null) "Pilih file audio dari penyimpanan perangkat. RSOUNDS akan memutarnya langsung." else "File audio sudah dipilih. Gunakan pemutar di bawah atau panel notifikasi.",
                                 color = SecondaryText, fontSize = 13.sp
                             )
                             Row(
@@ -215,7 +260,7 @@ private fun RSoundsHome() {
                 }
                 item {
                     Text(
-                        "Catatan: tahap ini memutar file yang kamu pilih. Pemindaian otomatis seluruh folder musik dan daftar pustaka belum dibuat.",
+                        "Pemutaran berjalan melalui layanan media Android agar kontrol musik dapat muncul di notifikasi dan layar kunci.",
                         color = SecondaryText, fontSize = 12.sp
                     )
                 }
@@ -230,15 +275,22 @@ private fun RSoundsHome() {
                 }
                 Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(selectedName, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(if (selectedUri == null) "Pilih musik dari perangkat" else if (isPlaying) "Sedang diputar" else "Siap diputar", color = SecondaryText, fontSize = 11.sp)
+                    Text(
+                        when {
+                            selectedUri == null -> "Pilih musik dari perangkat"
+                            isPlaying -> "Sedang diputar"
+                            else -> "Siap diputar"
+                        },
+                        color = SecondaryText, fontSize = 11.sp
+                    )
                 }
                 Icon(
                     if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (isPlaying) "Jeda" else "Putar",
                     tint = if (selectedUri == null) SecondaryText else Accent,
-                    modifier = Modifier.size(32.dp).clickable(enabled = selectedUri != null) {
+                    modifier = Modifier.size(32.dp).clickable(enabled = selectedUri != null && controller != null) {
                         playbackError = null
-                        if (player.isPlaying) player.pause() else player.play()
+                        if (controller?.isPlaying == true) controller?.pause() else controller?.play()
                     }
                 )
             }
