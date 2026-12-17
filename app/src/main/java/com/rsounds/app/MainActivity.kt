@@ -141,6 +141,8 @@ private fun RSoundsHome() {
     var queueVersion by remember { mutableStateOf(0) }
     var showNowPlaying by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var showDiagnostics by remember { mutableStateOf(false) }
+    var diagnosticsRefresh by remember { mutableStateOf(0) }
     var currentAlbum by remember { mutableStateOf("") }
     var currentArtworkUri by remember { mutableStateOf<Uri?>(null) }
     var currentTrackUri by remember { mutableStateOf<Uri?>(null) }
@@ -201,9 +203,11 @@ private fun RSoundsHome() {
             } else {
                 "Ditemukan ${found.size} lagu di perangkat."
             }
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            DiagnosticsLog.record(context, "SCAN_PERMISSION", "Izin akses musik ditolak", e)
             libraryMessage = "Izin akses musik belum diberikan."
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            DiagnosticsLog.record(context, "LIBRARY_SCAN", "Pemindaian koleksi musik gagal", e)
             libraryMessage = "Koleksi musik gagal dibaca. Coba pindai lagi."
         }
     }
@@ -234,6 +238,7 @@ private fun RSoundsHome() {
                 controller = controllerFuture.get()
             } catch (_: Exception) {
                 playbackError = "Layanan pemutar tidak dapat dihubungkan."
+                DiagnosticsLog.record(context, "PLAYER_CONNECTION", "Gagal menghubungkan layanan pemutar", e)
             }
         }, mainExecutor)
         onDispose { MediaController.releaseFuture(controllerFuture) }
@@ -269,6 +274,7 @@ private fun RSoundsHome() {
 
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = "Tidak dapat memutar file audio ini."
+                DiagnosticsLog.record(context, "PLAYBACK_ERROR", "Media3 gagal memutar lagu", error)
                 isPlaying = false
             }
         }
@@ -335,6 +341,39 @@ private fun RSoundsHome() {
 
     val activeQueue = remember(controller, queueVersion) {
         (0 until (controller?.mediaItemCount ?: 0)).map { index -> controller?.getMediaItemAt(index) }
+    }
+
+    if (showDiagnostics) {
+        val events = remember(diagnosticsRefresh) { DiagnosticsLog.read(context) }
+        Dialog(onDismissRequest = { showDiagnostics = false }) {
+            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f), shape = RoundedCornerShape(24.dp), color = SurfaceColor) {
+                Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("RSOUNDS Diagnostics", color = PrimaryText, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Text("Pemeriksaan lokal • " + events.size + " catatan", color = SecondaryText, fontSize = 11.sp)
+                        }
+                        Text("TUTUP", color = Accent, modifier = Modifier.clickable { showDiagnostics = false }.padding(6.dp))
+                    }
+                    Text("Status aplikasi", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp))
+                    Text("Layanan pemutar: " + (if (controller != null) "Terhubung" else "Belum terhubung"), color = SecondaryText, fontSize = 12.sp)
+                    Text("Izin musik: " + (if (ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) "Diizinkan" else "Belum diizinkan"), color = SecondaryText, fontSize = 12.sp)
+                    Text("Koleksi lokal: " + localTracks.size + " lagu", color = SecondaryText, fontSize = 12.sp)
+                    Text("Status pemutaran: " + (playbackError ?: "Tidak ada error aktif"), color = if (playbackError == null) SecondaryText else Color(0xFFFF8A8A), fontSize = 12.sp)
+                    Text("Riwayat masalah", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+                    if (events.isEmpty()) {
+                        Text("Belum ada masalah tercatat.", color = SecondaryText, fontSize = 12.sp)
+                    } else {
+                        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(events) { event ->
+                                Text(event, color = SecondaryText, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().background(Background, RoundedCornerShape(12.dp)).padding(10.dp))
+                            }
+                        }
+                    }
+                    Text("HAPUS RIWAYAT", color = Color(0xFFFF8A8A), fontSize = 11.sp, modifier = Modifier.clickable { DiagnosticsLog.clear(context); diagnosticsRefresh++ }.padding(top = 12.dp))
+                }
+            }
+        }
     }
 
     if (showNowPlaying) {
@@ -416,6 +455,8 @@ private fun RSoundsHome() {
                     Text("RSOUNDS", color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                     Text("MUSIC PLAYER", color = SecondaryText, fontSize = 10.sp, letterSpacing = 2.sp)
                 }
+                Text("DIAGNOSTIK", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable { showDiagnostics = true; diagnosticsRefresh++ }.padding(8.dp))
             }
 
             Row(
