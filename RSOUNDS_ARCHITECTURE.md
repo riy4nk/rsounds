@@ -764,3 +764,23 @@ Repository RYM-USIX menyertakan GNU General Public License v3.0 dan NOTICE yang 
 - Semua fitur RSOUNDS yang sudah diuji sebelumnya harus melewati regression test setelah subsystem terkait diganti.
 - Fitur online dan download harus mematuhi ketentuan sumber, hak akses, DRM, dan izin penyimpanan.
 - UI/UX RSOUNDS dan design system RSOUNDS tetap menjadi satu-satunya identitas visual aplikasi.
+
+
+---
+
+## 13. Audit source RYM-USIX dan matriks migrasi — 18 Desember 2026
+
+Audit repository sumber dan pemetaan fitur terperinci sudah dicatat di **[docs/RYMUSIX_MIGRATION_MATRIX.md](docs/RYMUSIX_MIGRATION_MATRIX.md)**. Acuan source saat audit: **riy4nk/rym-usix**, commit **f6c899b613ce0fc6e187d3b4273e31a000f3e80a**.
+
+Ringkasan temuan:
+- RYM-USIX memiliki 1.992 entri tree, 732 file Kotlin di seluruh repository/modul, 537 file Kotlin utama pada app, 55 file test Kotlin yang terdeteksi dan 7 library Android pendamping.
+- Modul pendamping: **innertube**, **kugou**, **lrclib**, **lastfm**, **betterlyrics**, **shazamkit**, dan **paxsenix**.
+- Dua repository pendukung berada di luar tree RYM-USIX: **rym-usixExtractor** (library extractor) dan **metroserver** (backend Listen Together). Keduanya diaudit sebagai dependency/integrasi eksternal, bukan modul lokal.
+- Sekitar 289 file Kotlin pada area UI RYM-USIX tidak dipindahkan. Aset, tema visual, ikon, ilustrasi, font, layout, screen dan identitas upstream tetap dikecualikan.
+- RSOUNDS saat ini masih satu app module dengan empat file Kotlin utama yang terinventarisasi; MainActivity dan PlaybackService sudah diperiksa. Fondasi lokal/playback yang pernah diuji pengguna wajib dipertahankan dan menjadi regression gate.
+- Build stack RYM-USIX dan RSOUNDS berbeda, khususnya JDK/toolchain, Gradle, AGP, Kotlin, Room, Hilt, Ktor dan Protobuf. Tidak ada dependency yang boleh disalin secara buta; compatibility register dan urutan migrasi ada di matriks.
+- Matriks memetakan 30 kelompok fitur: local library, online catalog/search, discovery, playback, queue/radio, download/offline, playlists/import/export, lyrics, EQ/DSP, podcast, recognition, Listen Together, social/scrobbling, statistics/Wrapped, Android Auto, Cast, widgets, Quick Settings, alarm, backup/restore, updater, diagnostics, AI translation, localization, release pipeline, UI dan assets.
+
+**Status audit:** inventaris tree, struktur modul, konfigurasi build, manifest dan file inti perwakilan sudah diperiksa. Ini belum berarti seluruh 732 file Kotlin telah ditinjau baris demi baris; file yang tersisa akan diperiksa saat subsystem terkait dipersiapkan untuk porting. Tidak ada implementasi fitur RYM-USIX yang disalin pada tahap audit ini.
+
+**Tahap selanjutnya yang disetujui:** Tahap 1 dalam matriks — stabilisasi toolchain/dependency dan Application/DI/network contracts. Implementasi tidak boleh mengganti UI RYM-USIX, menghapus data RSOUNDS, atau merusak playback yang sudah lulus pengujian.
