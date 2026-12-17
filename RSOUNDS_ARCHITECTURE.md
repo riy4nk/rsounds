@@ -754,7 +754,7 @@ Repository RYM-USIX menyertakan GNU General Public License v3.0 dan NOTICE yang 
 - Jika pemilik proyek ingin mempertahankan lisensi lain atau kode tertutup, jangan menyalin kode GPL; implementasikan perilaku/fitur secara independen berdasarkan spesifikasi fungsional dan pastikan tidak menyalin ekspresi kode berhak cipta.
 - Audit lisensi dependency, API, layanan eksternal, dan aset dilakukan terpisah. Jangan menganggap semua komponen memiliki lisensi yang sama.
 
-**Status lisensi RSOUNDS: keputusan belum dikunci.** Sebelum porting source code GPL dimulai, pemilik proyek harus memilih menerima GPL-3.0 untuk RSOUNDS atau memilih implementasi independen tanpa menyalin kode GPL. Ini adalah gerbang wajib, bukan alasan untuk mengurangi cakupan fitur.
+**Status lisensi RSOUNDS: DISETUJUI — GPL-3.0-or-later.** Pemilik proyek secara eksplisit menyetujui penggunaan GPL-3.0 agar source code RYM-USIX dapat dimigrasikan. Repository RSOUNDS harus menyertakan berkas LICENSE dan NOTICE, mempertahankan atribusi upstream, menandai modifikasi, serta menyediakan Corresponding Source sesuai GPL-3.0 ketika mendistribusikan binary. Persetujuan ini mengunci pilihan lisensi proyek; audit dependency dan komponen pihak ketiga tetap wajib.
 
 ### 12.5 Aturan keberhasilan migrasi
 
