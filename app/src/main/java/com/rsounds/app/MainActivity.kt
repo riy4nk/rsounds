@@ -351,8 +351,8 @@ private fun RSoundsHome() {
                         Text(currentArtist, color = SecondaryText, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
                         if (currentAlbum.isNotBlank()) Text(currentAlbum, color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-                            Icon(if (currentTrackUri?.toString() in favoriteUris) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if (currentTrackUri?.toString() in favoriteUris) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.size(25.dp).clickable(enabled = currentTrackUri != null) { toggleFavorite(currentTrackUri) })
-                            Text(if (currentTrackUri?.toString() in favoriteUris) "Tersimpan di Favorit" else "Tambahkan ke Favorit", color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                            Icon(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.size(25.dp).clickable(enabled = currentTrackUri != null) { toggleFavorite(currentTrackUri) })
+                            Text(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) "Tersimpan di Favorit" else "Tambahkan ke Favorit", color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
