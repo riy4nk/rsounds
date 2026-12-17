@@ -470,15 +470,30 @@ RSOUNDS belum menetapkan lisensi pada tahap ini. Keputusan lisensi harus dibuat 
 
 ---
 
-## 10. Status proyek saat dokumen dibuat
+## 10. Status proyek terkini
 
-- [x] Repository utama `riy4nk/rsounds` telah dibuat.
-- [x] Referensi Blazify Android dan BlazifyExtractor telah diidentifikasi.
-- [x] Inventaris fitur Blazify dicatat sebagai referensi.
-- [x] Rancangan tujuh repository ditentukan.
-- [x] Kebijakan awal versionName/versionCode ditentukan.
-- [ ] Proyek Android Kotlin belum dibuat.
-- [ ] Belum ada APK RSOUNDS.
-- [ ] Belum ada fitur RSOUNDS yang dinyatakan selesai.
+### Fondasi yang sudah tersedia
+- [x] Repository utama `riy4nk/rsounds` dan dokumentasi arsitektur.
+- [x] Proyek Android Kotlin dengan Jetpack Compose.
+- [x] Workflow GitHub Actions untuk build Debug.
+- [x] APK Debug fondasi berhasil dibuat dan dipasang untuk memeriksa tampilan.
+- [x] Pemilihan file audio lokal dan pemutaran M4A telah diuji langsung oleh pengguna.
+
+### Implementasi terbaru — menunggu build dan pengujian perangkat
+- [x] Media3 MediaSessionService dan MediaController.
+- [x] Pemindaian koleksi audio melalui MediaStore dengan izin runtime.
+- [x] Daftar lagu dengan judul, artis, album, dan durasi.
+- [x] Memutar lagu dari daftar dan memuat koleksi sebagai antrean.
+- [x] Kontrol previous, play/pause, dan next di mini-player.
+- [ ] Build CI terbaru berhasil.
+- [ ] Notifikasi media dan kontrol layar kunci diuji di perangkat.
+- [ ] Pemindaian, metadata, antrean, serta next/previous diuji di perangkat.
+
+### Belum diimplementasikan
+- [ ] Integrasi musik online.
+- [ ] Download manager dan pemutaran offline untuk sumber yang diizinkan.
+- [ ] Lirik, equalizer, widget, Android Auto, dan fitur lanjutan lainnya.
+
+Status `Implemented` pada source code tidak sama dengan `Tested`; tandai fitur selesai diuji hanya setelah build dan pengujian perangkat berhasil.
 
 **Prinsip akhir:** RSOUNDS harus kecil dalam beban, besar dalam kemampuan, modular dalam kode, dan jujur dalam setiap klaim fiturnya.
