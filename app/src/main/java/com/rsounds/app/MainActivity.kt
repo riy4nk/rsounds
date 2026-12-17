@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Icon
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -124,6 +126,10 @@ private fun RSoundsHome() {
     var isPlaying by remember { mutableStateOf(false) }
     var currentIndex by remember { mutableStateOf(-1) }
     var queueCount by remember { mutableStateOf(0) }
+    var queueVersion by remember { mutableStateOf(0) }
+    var showNowPlaying by remember { mutableStateOf(false) }
+    var showQueue by remember { mutableStateOf(false) }
+    var currentAlbum by remember { mutableStateOf("") }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var libraryMessage by remember { mutableStateOf("Tekan Pindai musik untuk membaca koleksi audio perangkat.") }
 
@@ -215,12 +221,20 @@ private fun RSoundsHome() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 currentTitle = mediaItem?.mediaMetadata?.title?.toString() ?: "Tidak ada lagu"
                 currentArtist = mediaItem?.mediaMetadata?.artist?.toString() ?: ""
+                currentAlbum = mediaItem?.mediaMetadata?.albumTitle?.toString() ?: ""
+                queueVersion++
                 currentIndex = activeController?.currentMediaItemIndex ?: -1
                 queueCount = activeController?.mediaItemCount ?: 0
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 queueCount = activeController?.mediaItemCount ?: 0
+                queueVersion++
+            }
+
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                queueCount = activeController?.mediaItemCount ?: 0
+                queueVersion++
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -281,7 +295,74 @@ private fun RSoundsHome() {
         currentArtist = localTracks[index].artist
         currentIndex = index
         queueCount = queue.size
+        queueVersion++
+        currentAlbum = localTracks[index].album
         playbackError = null
+    }
+
+    val activeQueue = remember(controller, queueVersion) {
+        (0 until (controller?.mediaItemCount ?: 0)).map { index -> controller?.getMediaItemAt(index) }
+    }
+
+    if (showNowPlaying) {
+        Dialog(onDismissRequest = { showNowPlaying = false }) {
+            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f), shape = RoundedCornerShape(28.dp), color = SurfaceColor) {
+                Column(modifier = Modifier.fillMaxSize().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("SEDANG DIPUTAR", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("TUTUP", color = Accent, fontSize = 11.sp, modifier = Modifier.clickable { showNowPlaying = false }.padding(6.dp))
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 18.dp).background(Accent.copy(alpha = 0.16f), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Album, contentDescription = "Sampul album", tint = Accent, modifier = Modifier.size(112.dp))
+                    }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(currentTitle, color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(currentArtist, color = SecondaryText, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
+                        if (currentAlbum.isNotBlank()) Text(currentAlbum, color = SecondaryText, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
+                    }
+                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToPreviousMediaItem() })
+                        Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = if (isPlaying) "Jeda" else "Putar", tint = Accent, modifier = Modifier.size(58.dp).clickable(enabled = queueCount > 0) { if (controller?.isPlaying == true) controller?.pause() else controller?.play() })
+                        Icon(Icons.Default.SkipNext, contentDescription = "Lagu berikutnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToNextMediaItem() })
+                    }
+                    Text("ANTREAN • $queueCount LAGU", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(Accent.copy(alpha = 0.13f), RoundedCornerShape(14.dp)).clickable { showQueue = true }.padding(15.dp))
+                }
+            }
+        }
+    }
+
+    if (showQueue) {
+        Dialog(onDismissRequest = { showQueue = false }) {
+            Surface(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f), shape = RoundedCornerShape(24.dp), color = SurfaceColor) {
+                Column(modifier = Modifier.fillMaxSize().padding(18.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column {
+                            Text("Antrean putar", color = PrimaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("$queueCount lagu", color = SecondaryText, fontSize = 11.sp)
+                        }
+                        Text("SELESAI", color = Accent, fontSize = 11.sp, modifier = Modifier.clickable { showQueue = false }.padding(6.dp))
+                    }
+                    LazyColumn(modifier = Modifier.weight(1f).padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        items(activeQueue.size) { index ->
+                            val item = activeQueue[index]
+                            val title = item?.mediaMetadata?.title?.toString() ?: "Lagu ${index + 1}"
+                            val artist = item?.mediaMetadata?.artist?.toString() ?: "Artis tidak diketahui"
+                            val isCurrent = controller?.currentMediaItemIndex == index
+                            Row(modifier = Modifier.fillMaxWidth().background(if (isCurrent) Accent.copy(alpha = 0.16f) else Background, RoundedCornerShape(12.dp)).clickable { controller?.seekTo(index, 0L); controller?.play() }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(title, color = if (isCurrent) Accent else PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(artist, color = SecondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text("↑", color = SecondaryText, modifier = Modifier.clickable(enabled = index > 0) { controller?.moveMediaItem(index, index - 1); queueVersion++ }.padding(horizontal = 8.dp, vertical = 6.dp))
+                                Text("↓", color = SecondaryText, modifier = Modifier.clickable(enabled = index < activeQueue.lastIndex) { controller?.moveMediaItem(index, index + 1); queueVersion++ }.padding(horizontal = 8.dp, vertical = 6.dp))
+                                Text("×", color = Color(0xFFFF8A8A), fontSize = 18.sp, modifier = Modifier.clickable { controller?.removeMediaItem(index); queueVersion++; queueCount = controller?.mediaItemCount ?: 0 }.padding(horizontal = 7.dp, vertical = 4.dp))
+                            }
+                        }
+                    }
+                    Text("Atur urutan dengan ↑ ↓ atau hapus lagu dengan ×.", color = SecondaryText, fontSize = 10.sp, modifier = Modifier.padding(top = 10.dp))
+                }
+            }
+        }
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
@@ -389,11 +470,12 @@ private fun RSoundsHome() {
                 Box(modifier = Modifier.size(40.dp).background(Accent.copy(alpha = 0.18f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent)
                 }
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).clickable { showNowPlaying = true }) {
                     Text(currentTitle, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(currentArtist, color = SecondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Antrean: $queueCount lagu", color = SecondaryText, fontSize = 9.sp)
+                    Text("Buka pemutar • Antrean: $queueCount", color = SecondaryText, fontSize = 9.sp)
                 }
+                Text("QUEUE", color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { showQueue = true }.padding(4.dp))
                 Icon(
                     Icons.Default.SkipPrevious,
                     contentDescription = "Lagu sebelumnya",
