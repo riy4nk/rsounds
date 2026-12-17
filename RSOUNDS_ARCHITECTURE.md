@@ -508,3 +508,170 @@ Status berikut mencerminkan source code di branch `main`, hasil GitHub Actions, 
 Status fitur harus diperbarui setelah perubahan nyata. `Implemented` berarti kode tersedia; `Tested` berarti build terkait berhasil dan fitur telah diuji di perangkat; `Released` hanya untuk versi yang benar-benar diterbitkan.
 
 **Prinsip akhir:** RSOUNDS harus kecil dalam beban, besar dalam kemampuan, modular dalam kode, dan jujur dalam setiap klaim fiturnya.
+
+
+---
+
+## 11. Audit teknis lanjutan — 18 Desember 2026
+
+Bagian ini memisahkan **audit dokumentasi**, **pemeriksaan struktur source**, dan **pengujian perangkat**. Pemeriksaan ini mencakup README dan catatan rilis Blazify, pohon repository, serta source utama untuk Look & Feel, Theme, Player Design, Mini Player, dan Settings. Ini bukan klaim bahwa setiap baris seluruh repository Blazify telah ditinjau atau semua fiturnya telah diuji langsung.
+
+### 11.1 Temuan dari implementasi Blazify
+
+Pemeriksaan source menunjukkan beberapa pola arsitektur yang penting untuk dipelajari:
+
+1. **Look & Feel merupakan satu pusat personalisasi**, bukan dialog tema terpisah. Halaman ini mengelompokkan Theme, Player, Mini-player, Lyrics, dan Home dalam satu alur dengan preview ponsel.
+2. **Preview terhubung ke preferensi nyata.** Perubahan pilihan tema, desain player, mini-player, slider, posisi lirik, dan tata letak Home langsung terlihat pada preview.
+3. **Tema memiliki beberapa lapisan pengaturan:** mode sistem/terang/gelap, warna aksen, dynamic color, dan pure black. Warna dinamis artwork adalah opsi tersendiri dan tidak boleh menghilangkan pilihan warna manual.
+4. **Desain player dipisahkan dari mesin pemutaran.** Pilihan layout player dan mini-player disimpan sebagai preferensi; desain UI tidak seharusnya mengambil alih kepemilikan queue atau playback service.
+5. **Pengaturan dikelompokkan berdasarkan domain.** Look & Feel, Player, Lyrics, Equalizer, Storage, Backup, Integrations, dan About tidak dicampur menjadi satu layar panjang.
+6. **Fitur audio memiliki domain sendiri.** EQ memakai state/view-model, editor band, preset, serta grafik respons frekuensi; ini lebih terawat daripada menaruh semua logika audio di Activity.
+7. **Struktur repository Blazify modular di tingkat Gradle**, dengan modul/library terpisah untuk beberapa integrasi dan kapabilitas. RSOUNDS belum perlu menyalin skala modul itu sekarang.
+
+README Blazify mencantumkan player Classic, Ring, Full Art, Record, Cassette, dan beberapa layout tambahan yang kemudian muncul pada catatan rilis (Radio dan Video Art). Daftar dan jumlah desain dapat berubah antarrilis; RSOUNDS tidak mengunci target jumlah desain berdasarkan angka tersebut.
+
+### 11.2 Audit kondisi RSOUNDS saat ini
+
+Pemeriksaan branch `main` menunjukkan:
+
+- Source aplikasi utama masih terkonsentrasi di `MainActivity.kt`.
+- Tema dibentuk langsung di `MainActivity.onCreate` menggunakan `darkColorScheme` dan `lightColorScheme`.
+- Mode yang tersedia baru System, Light, dan Dark, disimpan melalui SharedPreferences.
+- Palet saat ini sudah memakai dasar netral gelap/terang dengan aksen hijau RSOUNDS, tetapi belum menjadi sistem token desain terpusat.
+- Pengaturan tampilan saat ini berupa dialog sederhana; belum ada halaman Look & Feel, preview langsung, pilihan aksen, pure black OLED, dynamic artwork, atau pilihan desain player.
+- Belum ada pengaturan terpisah untuk animasi, mini-player, gaya seek bar, navigasi, atau tampilan lirik.
+- File aplikasi yang terlihat saat audit adalah `MainActivity.kt`, `PlaybackService.kt`, dan `Diagnostics.kt`; belum ada pemisahan modul Gradle untuk domain-domain tersebut.
+- Repository sudah memiliki folder aset dan beberapa SVG untuk branding, ikon, fitur, library, navigasi, player, ilustrasi, serta dokumentasi aset. Artinya fondasi aset sudah dimulai, tetapi belum sama dengan sistem komponen UI yang konsisten.
+
+**Kesimpulan:** ketidakpuasan terhadap tampilan sekarang beralasan. RSOUNDS sudah memiliki pilihan Light/Dark dasar, tetapi belum mempunyai design system dan personalisasi yang layak disebut fondasi tampilan final.
+
+### 11.3 Keputusan desain RSOUNDS
+
+RSOUNDS mengambil prinsip pengalaman yang baik, bukan menyalin identitas atau source Blazify.
+
+#### A. Sistem warna dan tema
+
+- Mode: Ikuti sistem, Terang, Gelap.
+- Dark palette netral bergaya ChatGPT: latar utama sekitar `#212121`, permukaan bertingkat sekitar `#2F2F2F` dan `#3A3A3A`, teks utama terang, teks sekunder abu-abu.
+- Light palette netral: latar terang, surface sedikit abu-abu, teks utama gelap, teks sekunder abu-abu.
+- Aksen default RSOUNDS tetap hijau, tetapi dapat diganti melalui pilihan palet.
+- Pilihan tambahan: Pure Black untuk OLED, warna aksen manual, dan dynamic color dari artwork (opsional).
+- Seluruh warna wajib berasal dari token tema terpusat. Komponen tidak boleh menanam warna acak di masing-masing layar.
+- Kontras teks, ikon, status, dan kontrol harus diperiksa pada tema terang maupun gelap.
+
+#### B. Hub personalisasi / Look & Feel
+
+Satu halaman pengaturan dengan kategori dan preview yang konsisten:
+
+- **Theme:** mode, aksen, palet, pure black, dynamic artwork.
+- **Player:** layout pemutar, latar, artwork, kontrol, seek bar.
+- **Mini-player:** gaya, tombol yang ditampilkan, ukuran, dan perilaku.
+- **Lyrics:** ukuran, jarak, posisi, warna, highlight, dan animasi.
+- **Home:** header, navigasi, urutan/visibilitas bagian, serta kepadatan tampilan.
+
+Preview harus merepresentasikan komponen RSOUNDS yang benar, bukan gambar mockup yang tidak terkait implementasi. Perubahan baru diterapkan permanen ketika disimpan atau langsung diterapkan sesuai desain interaksi yang dipilih.
+
+#### C. Sistem animasi
+
+Animasi harus menjadi preferensi global dengan pilihan minimal:
+
+- System/default.
+- Reduced / minimal.
+- Full / expressive.
+
+Pengaturan mencakup transisi halaman, perubahan tab, artwork, mini-player, queue, dan elemen lirik. Animasi harus menghormati Android reduced-motion bila tersedia, tidak mengganggu kontrol playback, dan tidak berjalan terus-menerus tanpa kebutuhan. Efek visual berat harus dapat dimatikan untuk menghemat baterai dan RAM.
+
+#### D. Desain pemutar
+
+Target awal bukan meniru seluruh galeri Blazify. Bangun satu desain standar yang matang terlebih dahulu, lalu tambahkan desain alternatif setelah kontrak data dan kontrol stabil. Kandidat tahap lanjut: Classic, Full Art, dan satu desain eksperimental. Setiap desain harus menggunakan state playback yang sama.
+
+### 11.4 Arsitektur teknis yang dituju
+
+Struktur bertahap yang lebih realistis untuk repository saat ini:
+
+```text
+app/
+  application/       # Application, Activity, navigation, dependency wiring
+  ui/
+    theme/           # Color tokens, typography, shapes, theme resolver
+    components/      # Reusable Compose components
+    screens/         # Library, Player, Settings, Diagnostics
+  settings/          # Appearance and playback preferences
+core/
+  model/             # Track, Album, Artist, Playlist, Playback state
+  common/            # Shared result/error types and utilities
+playback/
+  service/           # MediaSessionService and ExoPlayer ownership
+  queue/             # Queue rules and operations
+  settings/          # Playback preferences
+local/
+  media/             # MediaStore scanning and metadata
+  library/           # Local library queries
+data/
+  preferences/       # Persistent settings storage
+  database/          # Room database when required
+assets/
+docs/
+```
+
+Aturan pemisahan:
+
+- `PlaybackService` tetap menjadi pemilik mesin playback dan lifecycle audio.
+- UI hanya mengirim perintah dan mengamati state; UI tidak membuat instance ExoPlayer sendiri.
+- Tema dan pengaturan tampilan dipisah dari logika playback.
+- Preferensi baru harus memiliki key, default, validasi, dan migrasi yang jelas.
+- SharedPreferences yang sudah ada tidak boleh dihapus sebelum migrasi data tema selesai. Untuk pengembangan berikutnya, gunakan satu repository preferensi terpusat; DataStore dapat dipakai setelah dependensi dan migrasinya disiapkan.
+- Pecah source ke package terlebih dahulu. Konversi ke Gradle modules dilakukan bertahap setelah batas dependensi jelas dan build tetap stabil.
+- Jangan menambah library besar hanya untuk efek dekoratif.
+
+### 11.5 Roadmap implementasi yang disetujui
+
+| Tahap | Pekerjaan | Syarat selesai |
+|---|---|---|
+| 0 — Audit & dokumentasi | Inventaris fitur, kondisi source, arsitektur, status | Dokumen ini diperbarui dan menjadi acuan |
+| 1 — Design system | Token warna, typography, shapes, komponen, Light/Dark/System | Semua layar memakai token; tidak ada warna tema tersebar |
+| 2 — Appearance settings | Halaman pengaturan tema, palet aksen, pure black, simpan preferensi | Preferensi bertahan setelah aplikasi ditutup dan dibuka |
+| 3 — Motion settings | Pilihan animasi System/Minimal/Full dan penerapan konsisten | Pengaturan mengubah animasi nyata tanpa mengganggu playback |
+| 4 — Look & Feel hub | Preview Theme, Player, Mini-player, Lyrics, Home | Preview sesuai pilihan dan state aktual |
+| 5 — Player refresh | Mini-player, Now Playing, seek bar, artwork, kontrol | Seluruh kontrol playback lama tetap berfungsi |
+| 6 — Modularisasi | Pecah package dan domain yang sudah stabil | Build Debug sukses pada setiap pemisahan |
+| 7 — Fitur lanjutan | Lyrics, EQ, download yang diizinkan, widget, Android Auto, dan lainnya | Setiap fitur memiliki status, pengujian, dan catatan versi |
+
+Urutan ini mengutamakan fondasi visual karena masalah tampilan telah menjadi hambatan utama. Fitur playback yang sudah diuji harus dipertahankan sepanjang perubahan.
+
+### 11.6 Kriteria kualitas dan verifikasi
+
+Setiap tahap wajib melewati:
+
+1. Source dan konfigurasi diperiksa sebelum diubah.
+2. Build GitHub Actions Debug selesai dengan status sukses.
+3. APK dipasang dan dibuka di perangkat Android.
+4. Light, Dark, dan System diperiksa; teks dan ikon tidak boleh hilang.
+5. Pengaturan harus tersimpan setelah aplikasi ditutup paksa dan dibuka kembali.
+6. Perubahan UI tidak boleh merusak pemindaian musik, queue, notifikasi, background playback, shuffle/repeat, playlist, favorit, artwork, atau sleep timer.
+7. Periksa layout pada ukuran layar yang berbeda dan orientasi yang didukung.
+8. Catat bug, commit, build, dan hasil tes. Status Tested hanya setelah tes perangkat dikonfirmasi.
+
+### 11.7 Batas fitur dan adaptasi
+
+**Masuk dalam arah RSOUNDS:** personalisasi tema, player/mini-player, animasi, library lokal, queue, lirik, EQ, statistik, backup, widget, Android Auto, dan diagnostik.
+
+**Perlu adaptasi:** online search, radio, autoplay, playlist import, scrobbling, podcast, recognition, cache, download, dan sinkronisasi. Masing-masing bergantung pada sumber data, izin, privasi, biaya operasional, serta kompatibilitas perangkat.
+
+**Tidak menjadi fondasi wajib:** login akun, Listen Together, cloud backend, desktop/iOS, video lirik, updater internal, atau fitur sosial. Fitur ini dipertimbangkan setelah kebutuhan nyata, keamanan, biaya, dan pemeliharaannya jelas.
+
+**Batas hukum/teknis:** RSOUNDS tidak akan melewati DRM, autentikasi, paywall, atau pembatasan unduhan dari penyedia. Hanya integrasi dan penyimpanan offline yang diizinkan yang dapat dipertimbangkan.
+
+### 11.8 Status audit
+
+- [x] README dan rilis resmi Blazify diperiksa.
+- [x] Struktur repository Blazify diperiksa.
+- [x] Source Look & Feel, Theme, Player Design, dan Settings diperiksa sebagai sampel implementasi.
+- [x] Struktur dan source utama RSOUNDS diperiksa.
+- [x] Kesenjangan tema, pengaturan, modularisasi, dan animasi dicatat.
+- [x] Arah desain dan roadmap RSOUNDS ditetapkan.
+- [ ] Seluruh source Blazify ditinjau file per file — bukan cakupan audit ini.
+- [ ] Tahap implementasi design system dan Look & Feel — belum dimulai oleh dokumen ini.
+- [ ] Build dan pengujian perangkat untuk perubahan berikutnya — menunggu implementasi.
+
+Dokumen ini adalah keputusan arsitektur dan roadmap. Penulisan dokumen tidak berarti fitur tampilan baru sudah tersedia di APK.
