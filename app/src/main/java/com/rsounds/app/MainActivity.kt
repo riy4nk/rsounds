@@ -143,6 +143,14 @@ private fun RSoundsHome() {
     var queueCount by remember { mutableStateOf(0) }
     var queueVersion by remember { mutableStateOf(0) }
     var showNowPlaying by remember { mutableStateOf(false) }
+    var sleepMinutesInput by remember { mutableStateOf("90") }
+    var sleepTimerMessage by remember { mutableStateOf<String?>(null) }
+    val sleepTimerRemaining by produceState(initialValue = PlaybackService.sleepTimerRemainingSeconds()) {
+        while (true) {
+            value = PlaybackService.sleepTimerRemainingSeconds()
+            kotlinx.coroutines.delay(1000L)
+        }
+    }
     var showQueue by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
     var diagnosticsRefresh by remember { mutableStateOf(0) }
@@ -445,6 +453,46 @@ private fun RSoundsHome() {
                                 controller?.repeatMode = next
                                 repeatMode = next
                             }.padding(10.dp))
+                    }
+                    Column(modifier = Modifier.fillMaxWidth().background(Background, RoundedCornerShape(16.dp)).padding(12.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("SLEEP TIMER", color = PrimaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(if (sleepTimerRemaining > 0L) "SISA " + (sleepTimerRemaining / 60L) + ":" + (sleepTimerRemaining % 60L).toString().padStart(2, '0') else "NONAKTIF",
+                                color = if (sleepTimerRemaining > 0L) Accent else SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(15, 30, 45, 60).forEach { minutes ->
+                                Text("$" + minutes + " mnt", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f).background(Accent.copy(alpha = 0.13f), RoundedCornerShape(9.dp))
+                                        .clickable { sleepTimerMessage = if (PlaybackService.startSleepTimer(minutes)) "Musik akan berhenti dalam " + minutes + " menit." else "Layanan pemutar belum siap." }
+                                        .padding(vertical = 9.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.OutlinedTextField(
+                                value = sleepMinutesInput,
+                                onValueChange = { value -> sleepMinutesInput = value.filter { it.isDigit() }.take(3) },
+                                modifier = Modifier.weight(1f), singleLine = true,
+                                label = { Text("Menit khusus") }
+                            )
+                            Text("MULAI", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clickable {
+                                    val minutes = sleepMinutesInput.toIntOrNull()
+                                    sleepTimerMessage = when {
+                                        minutes == null || minutes !in 1..720 -> "Masukkan 1–720 menit."
+                                        PlaybackService.startSleepTimer(minutes) -> "Timer aktif selama " + minutes + " menit."
+                                        else -> "Layanan pemutar belum siap."
+                                    }
+                                }.padding(10.dp))
+                            if (sleepTimerRemaining > 0L) {
+                                Text("BATAL", color = Color(0xFFFF8A8A), fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.clickable {
+                                        PlaybackService.cancelSleepTimer()
+                                        sleepTimerMessage = "Sleep Timer dibatalkan."
+                                    }.padding(8.dp))
+                            }
+                        }
+                        sleepTimerMessage?.let { Text(it, color = SecondaryText, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp)) }
                     }
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.SkipPrevious, contentDescription = "Lagu sebelumnya", tint = Accent, modifier = Modifier.size(34.dp).clickable(enabled = queueCount > 0) { controller?.seekToPreviousMediaItem() })
