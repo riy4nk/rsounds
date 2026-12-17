@@ -93,7 +93,8 @@ private data class AudioTrack(
     val album: String,
     val durationMs: Long,
     val uri: Uri,
-    val albumId: Long
+    val albumId: Long,
+    val folder: String
 ) {
     val artworkUri: Uri? get() = if (albumId > 0L) Uri.parse("content://media/external/audio/albumart/$albumId") else null
 }
@@ -173,6 +174,7 @@ private fun RSoundsHome() {
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.IS_MUSIC
         )
         val found = mutableListOf<AudioTrack>()
@@ -190,6 +192,7 @@ private fun RSoundsHome() {
                 val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                val dataColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATA)
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
                     val title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: "Judul tidak diketahui"
@@ -198,7 +201,9 @@ private fun RSoundsHome() {
                     val duration = cursor.getLong(durationColumn)
                     val albumId = cursor.getLong(albumIdColumn)
                     val songUri = Uri.withAppendedPath(collection, id.toString())
-                    found += AudioTrack(id, title, artist, album, duration, songUri, albumId)
+                    val filePath = if (dataColumn >= 0) cursor.getString(dataColumn).orEmpty() else ""
+                    val folder = filePath.substringBeforeLast("/", "Musik lainnya").substringAfterLast("/").ifBlank { "Musik lainnya" }
+                    found += AudioTrack(id, title, artist, album, duration, songUri, albumId, folder)
                 }
             }
             localTracks = found
@@ -516,7 +521,12 @@ private fun RSoundsHome() {
                 )
             }
 
-            if (selectedTab == "Playlists") {
+            if (selectedTab == "Library") {
+                LibraryBrowser(localTracks, modifier = Modifier.weight(1f)) { track ->
+                    val trackIndex = localTracks.indexOfFirst { it.id == track.id }
+                    if (trackIndex >= 0) playTrack(trackIndex)
+                }
+            } else if (selectedTab == "Playlists") {
                 PlaylistLibrary(localTracks, modifier = Modifier.weight(1f)) { tracks ->
                     val items = tracks.map { track ->
                         MediaItem.Builder().setMediaId(track.id.toString()).setUri(track.uri)
@@ -802,6 +812,68 @@ private fun PlaylistLibrary(tracks: List<AudioTrack>, modifier: Modifier = Modif
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun LibraryBrowser(tracks: List<AudioTrack>, modifier: Modifier = Modifier, onPlay: (AudioTrack) -> Unit) {
+    var category by remember { mutableStateOf("Semua") }
+    var selectedGroup by remember { mutableStateOf<String?>(null) }
+    val groups = when (category) {
+        "Artis" -> tracks.groupBy { it.artist }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+        "Album" -> tracks.groupBy { it.album }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+        "Folder" -> tracks.groupBy { it.folder }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+        else -> emptyMap()
+    }
+    val visibleTracks = if (category == "Semua") tracks else selectedGroup?.let { groups[it].orEmpty() }.orEmpty()
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Semua", "Artis", "Album", "Folder").forEach { item ->
+                val active = category == item
+                Text(item, color = if (active) Color.White else SecondaryText, fontSize = 11.sp,
+                    modifier = Modifier.background(if (active) Accent else SurfaceColor, RoundedCornerShape(20.dp))
+                        .clickable { category = item; selectedGroup = null }
+                        .padding(horizontal = 13.dp, vertical = 9.dp))
+            }
+        }
+        if (category != "Semua" && selectedGroup == null) {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (groups.isEmpty()) item { Text("Belum ada data \${category.lowercase()}.", color = SecondaryText, modifier = Modifier.padding(16.dp)) }
+                items(groups.keys.toList(), key = { it }) { group ->
+                    Row(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(13.dp))
+                        .clickable { selectedGroup = group }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (category == "Album") Icons.Default.Album else if (category == "Folder") Icons.Default.FolderOpen else Icons.Default.MusicNote,
+                            contentDescription = null, tint = Accent, modifier = Modifier.size(23.dp))
+                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                            Text(group, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("\${groups[group].orEmpty().size} lagu", color = SecondaryText, fontSize = 10.sp)
+                        }
+                        Text("BUKA", color = Accent, fontSize = 10.sp)
+                    }
+                }
+            }
+        } else {
+            if (category != "Semua") {
+                Row(Modifier.fillMaxWidth().clickable { selectedGroup = null }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("‹  \$selectedGroup", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (visibleTracks.isEmpty()) item { Text("Perpustakaan masih kosong. Pindai musik lokal terlebih dahulu.", color = SecondaryText, modifier = Modifier.padding(16.dp)) }
+                items(visibleTracks, key = { it.id }) { track ->
+                    Row(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(13.dp))
+                        .clickable { onPlay(track) }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TrackArtwork(track.artworkUri, Modifier.size(40.dp), 20)
+                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                            Text(track.title, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("\${track.artist} • \${track.album}", color = SecondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text(formatDuration(track.durationMs), color = SecondaryText, fontSize = 10.sp)
                     }
                 }
             }
