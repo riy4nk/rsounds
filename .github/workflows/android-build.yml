@@ -38,9 +38,9 @@ jobs:
         with:
           packages: ''
 
-      - name: Install Android 17 preview platform
+      - name: Install Android 17 SDK platform
         run: |
-          sdkmanager --install --channel=3 "platforms;android-37" "build-tools;36.0.0"
+          sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
