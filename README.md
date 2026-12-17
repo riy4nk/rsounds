@@ -1,1 +1,41 @@
-# rsounds
+# RSOUNDS
+
+**RSOUNDS** is an Android music player project designed around a hybrid experience for local music and online sources.
+
+> Project status: early development. The first Android/Jetpack Compose project structure and a visual home-screen prototype are in place. Audio playback, local library scanning, online providers, downloads, lyrics, equalizer, widgets and Android Auto are not implemented yet.
+
+## Project goals
+
+- Local music playback and library management.
+- Online music sources through carefully selected provider integrations.
+- Downloads and offline playback where source terms and permissions allow.
+- Lyrics, playlists, queue, favorites and playback controls.
+- Equalizer and audio effects where supported by the device.
+- Widgets, notification controls and Android Auto in later milestones.
+
+## Tech foundation
+
+- Kotlin
+- Android Gradle Plugin
+- Jetpack Compose + Material 3
+- AndroidX Media3 for the future playback engine
+- Minimum Android API 26 (Android 8.0)
+
+## Build
+
+The GitHub Actions workflow builds a debug APK on pushes to `main` and manual runs. Download it from the workflow run's **Artifacts** section after a successful build.
+
+For local development, open this repository as a Gradle Android project in Android Studio with JDK 17 and Android SDK Platform 37 installed.
+
+## Version
+
+- versionName: `0.0.0`
+- versionCode: `1`
+
+## Assets
+
+See [assets](assets/README.md) for original RSOUNDS branding, icons, illustrations and Android integration notes.
+
+## Development status
+
+This is a prototype foundation, not a feature-complete music player. A successful APK build does not mean audio playback or online music features are ready.
