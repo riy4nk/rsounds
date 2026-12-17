@@ -1,8 +1,12 @@
 package com.rsounds.app
 
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +20,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
@@ -33,6 +37,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +48,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
 
 private val Background = Color(0xFF0B0A12)
 private val SurfaceColor = Color(0xFF171522)
@@ -70,8 +80,56 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun RSoundsHome() {
+    val context = LocalContext.current
+    val player = remember { ExoPlayer.Builder(context).build() }
     var selectedTab by remember { mutableStateOf("Home") }
+    var selectedUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedName by remember { mutableStateOf("Belum ada lagu") }
     var isPlaying by remember { mutableStateOf(false) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                playbackError = "Tidak dapat memutar file audio ini."
+                isPlaying = false
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+
+    val audioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // Some document providers do not offer persistable permissions.
+            }
+            val name = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && column >= 0) cursor.getString(column) else null
+            } ?: uri.lastPathSegment ?: "Audio"
+            selectedUri = uri
+            selectedName = name
+            playbackError = null
+            player.setMediaItem(MediaItem.fromUri(uri))
+            player.prepare()
+            player.play()
+        }
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = Background) {
         Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -112,7 +170,7 @@ private fun RSoundsHome() {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Default.Search, contentDescription = null, tint = SecondaryText)
-                        Text("Cari lagu, artis, atau album", color = SecondaryText, modifier = Modifier.padding(start = 12.dp))
+                        Text("Pencarian akan dikembangkan", color = SecondaryText, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
                 item {
@@ -127,17 +185,39 @@ private fun RSoundsHome() {
                 }
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("MULAI DARI SINI", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                        Box(
-                            modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(20.dp)).padding(18.dp)
+                        Text("MUSIK DI PERANGKAT", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(20.dp)).padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
-                                Text("Perpustakaan masih kosong", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                                Text("Pindai musik di perangkat untuk mulai mendengarkan.", color = SecondaryText, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
-                                Text("PEMINDAIAN BELUM TERSEDIA", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(top = 14.dp))
+                            Text(
+                                if (selectedUri == null) "Pilih musik untuk mulai" else selectedName,
+                                color = PrimaryText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                if (selectedUri == null) "Pilih file audio dari penyimpanan perangkat. RSOUNDS akan memutarnya langsung." else "File audio sudah dipilih. Tekan Putar pada pemutar di bawah.",
+                                color = SecondaryText, fontSize = 13.sp
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().background(Accent.copy(alpha = 0.14f), RoundedCornerShape(12.dp))
+                                    .clickable { audioPicker.launch(arrayOf("audio/*")) }.padding(13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null, tint = Accent)
+                                Text("PILIH FILE AUDIO", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                            }
+                            playbackError?.let {
+                                Text(it, color = Color(0xFFFF8A8A), fontSize = 12.sp)
                             }
                         }
                     }
+                }
+                item {
+                    Text(
+                        "Catatan: tahap ini memutar file yang kamu pilih. Pemindaian otomatis seluruh folder musik dan daftar pustaka belum dibuat.",
+                        color = SecondaryText, fontSize = 12.sp
+                    )
                 }
             }
 
@@ -149,14 +229,17 @@ private fun RSoundsHome() {
                     Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent)
                 }
                 Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text("Belum ada lagu", color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Pilih musik dari perangkat", color = SecondaryText, fontSize = 11.sp)
+                    Text(selectedName, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(if (selectedUri == null) "Pilih musik dari perangkat" else if (isPlaying) "Sedang diputar" else "Siap diputar", color = SecondaryText, fontSize = 11.sp)
                 }
                 Icon(
                     if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying) "Jeda demo" else "Putar demo",
-                    tint = Accent,
-                    modifier = Modifier.size(30.dp).clickable { isPlaying = !isPlaying }
+                    contentDescription = if (isPlaying) "Jeda" else "Putar",
+                    tint = if (selectedUri == null) SecondaryText else Accent,
+                    modifier = Modifier.size(32.dp).clickable(enabled = selectedUri != null) {
+                        playbackError = null
+                        if (player.isPlaying) player.pause() else player.play()
+                    }
                 )
             }
 
