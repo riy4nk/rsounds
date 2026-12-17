@@ -25,12 +25,16 @@
 
 The GitHub Actions workflow builds a debug APK on pushes to `main` and manual runs. Download it from the workflow run's **Artifacts** section after a successful build.
 
-For local development, open this repository as a Gradle Android project in Android Studio with JDK 17 and Android SDK Platform 37 installed.
+For local development, open this repository as a Gradle Android project in Android Studio with JDK 17 and Android SDK Platform 36 installed.
 
 ## Version
 
 - versionName: `0.0.0`
 - versionCode: `1`
+
+## Build and release channels
+
+See [docs/RELEASE_CHANNELS.md](docs/RELEASE_CHANNELS.md) for the planned Debug, Alpha, Beta, Nightly, and Stable distribution channels, APK/AAB strategy, and versioning rules. At this stage only the debug CI workflow is configured; a successful build has not yet been verified.
 
 ## Assets
 
