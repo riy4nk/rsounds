@@ -53,8 +53,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
@@ -65,7 +63,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -82,6 +79,8 @@ import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.rsounds.app.ui.theme.RSoundsPalette
+import com.rsounds.app.ui.theme.RSoundsTheme
 
 private data class AudioTrack(
     val id: Long,
@@ -107,24 +106,7 @@ class MainActivity : ComponentActivity() {
                 "Dark" -> true
                 else -> isSystemInDarkTheme()
             }
-            val palette = if (darkTheme) {
-                darkColorScheme(
-                    primary = Color(0xFF10A37F), onPrimary = Color.White,
-                    background = Color(0xFF212121), surface = Color(0xFF2F2F2F),
-                    onBackground = Color(0xFFECECEC), onSurface = Color(0xFFECECEC),
-                    onSurfaceVariant = Color(0xFFB4B4B4), surfaceVariant = Color(0xFF3A3A3A),
-                    error = Color(0xFFF2A3A3)
-                )
-            } else {
-                lightColorScheme(
-                    primary = Color(0xFF0D9373), onPrimary = Color.White,
-                    background = Color(0xFFFFFFFF), surface = Color(0xFFF7F7F8),
-                    onBackground = Color(0xFF0D0D0D), onSurface = Color(0xFF0D0D0D),
-                    onSurfaceVariant = Color(0xFF6B6B6B), surfaceVariant = Color(0xFFECECEC),
-                    error = Color(0xFFB42318)
-                )
-            }
-            MaterialTheme(colorScheme = palette) {
+            RSoundsTheme(darkTheme = darkTheme) {
                 RSoundsHome(themeMode = themeMode, onThemeModeChange = { mode ->
                     themeMode = mode
                     themePrefs.edit().putString("theme_mode", mode).apply()
@@ -440,7 +422,7 @@ private fun RSoundsHome(themeMode: String, onThemeModeChange: (String) -> Unit) 
                     Text("Layanan pemutar: " + (if (controller != null) "Terhubung" else "Belum terhubung"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Text("Izin musik: " + (if (ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED) "Diizinkan" else "Belum diizinkan"), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                     Text("Koleksi lokal: " + localTracks.size + " lagu", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
-                    Text("Status pemutaran: " + (playbackError ?: "Tidak ada error aktif"), color = if (playbackError == null) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFFFF8A8A), fontSize = 12.sp)
+                    Text("Status pemutaran: " + (playbackError ?: "Tidak ada error aktif"), color = if (playbackError == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     Text("Riwayat masalah", color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
                     if (events.isEmpty()) {
                         Text("Belum ada masalah tercatat.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
@@ -480,7 +462,7 @@ private fun RSoundsHome(themeMode: String, onThemeModeChange: (String) -> Unit) 
                         Text(currentArtist, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
                         if (currentAlbum.isNotBlank()) Text(currentAlbum, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(top = 3.dp))
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
-                            Icon(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Color(0xFFFF7A9E) else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp).clickable(enabled = currentTrackUri != null) { toggleFavorite(currentTrackUri) })
+                            Icon(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) RSoundsPalette.Favorite else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(25.dp).clickable(enabled = currentTrackUri != null) { toggleFavorite(currentTrackUri) })
                             Text(if ((currentTrackUri?.toString()?.let { it in favoriteUris } == true)) "Tersimpan di Favorit" else "Tambahkan ke Favorit", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                         }
                     }
