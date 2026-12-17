@@ -516,38 +516,53 @@ private fun RSoundsHome() {
                 )
             }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (displayedTracks.isEmpty()) {
-                    item {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(18.dp)).padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
-                            Text(if (selectedTab == "Favorites") "Belum ada lagu favorit" else "Perpustakaan masih kosong", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-                            Text(if (selectedTab == "Favorites") "Ketuk ikon hati pada lagu untuk menyimpannya di sini." else "Pindai musik lokal untuk menampilkan lagu di sini.", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                        }
+            if (selectedTab == "Playlists") {
+                PlaylistLibrary(localTracks) { tracks ->
+                    val items = tracks.map { track ->
+                        MediaItem.Builder().setMediaId(track.id.toString()).setUri(track.uri)
+                            .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).setArtworkUri(track.artworkUri).build())
+                            .build()
                     }
-                } else {
-                    items(displayedTracks, key = { it.id }) { track ->
-                        val trackIndex = localTracks.indexOf(track)
-                        Row(
-                            modifier = Modifier.fillMaxWidth()
-                                .background(if (currentIndex == trackIndex) Accent.copy(alpha = 0.13f) else SurfaceColor, RoundedCornerShape(14.dp))
-                                .clickable { playTrack(trackIndex) }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TrackArtwork(track.artworkUri, Modifier.size(40.dp), 20)
-                            Column(modifier = Modifier.weight(1f).padding(start = 11.dp, end = 8.dp)) {
-                                Text(track.title, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${track.artist} • ${track.album}", color = SecondaryText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (items.isNotEmpty()) {
+                        controller?.setMediaItems(items)
+                        controller?.prepare()
+                        controller?.play()
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (displayedTracks.isEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(18.dp)).padding(20.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
+                                Text(if (selectedTab == "Favorites") "Belum ada lagu favorit" else "Perpustakaan masih kosong", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
+                                Text(if (selectedTab == "Favorites") "Ketuk ikon hati pada lagu untuk menyimpannya di sini." else "Pindai musik lokal untuk menampilkan lagu di sini.", color = SecondaryText, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                             }
-                            Text(formatDuration(track.durationMs), color = SecondaryText, fontSize = 10.sp)
-                            Icon(if (track.uri.toString() in favoriteUris) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if (track.uri.toString() in favoriteUris) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.padding(start = 10.dp).size(21.dp).clickable { toggleFavorite(track.uri) })
+                        }
+                    } else {
+                        items(displayedTracks, key = { it.id }) { track ->
+                            val trackIndex = localTracks.indexOf(track)
+                            Row(
+                                modifier = Modifier.fillMaxWidth()
+                                    .background(if (currentIndex == trackIndex) Accent.copy(alpha = 0.13f) else SurfaceColor, RoundedCornerShape(14.dp))
+                                    .clickable { playTrack(trackIndex) }
+                                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TrackArtwork(track.artworkUri, Modifier.size(40.dp), 20)
+                                Column(modifier = Modifier.weight(1f).padding(start = 11.dp, end = 8.dp)) {
+                                    Text(track.title, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${track.artist} • ${track.album}", color = SecondaryText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Text(formatDuration(track.durationMs), color = SecondaryText, fontSize = 10.sp)
+                                Icon(if (track.uri.toString() in favoriteUris) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = "Favorit", tint = if (track.uri.toString() in favoriteUris) Color(0xFFFF7A9E) else SecondaryText, modifier = Modifier.padding(start = 10.dp).size(21.dp).clickable { toggleFavorite(track.uri) })
+                            }
                         }
                     }
                 }
@@ -599,6 +614,7 @@ private fun RSoundsHome() {
                 BottomItem("Home", Icons.Default.Home, selectedTab) { selectedTab = "Home" }
                 BottomItem("Search", Icons.Default.Search, selectedTab) { selectedTab = "Search" }
                 BottomItem("Library", Icons.Default.LibraryMusic, selectedTab) { selectedTab = "Library" }
+                BottomItem("Playlists", Icons.Default.LibraryMusic, selectedTab) { selectedTab = "Playlists" }
                 BottomItem("Favorites", Icons.Default.FavoriteBorder, selectedTab) { selectedTab = "Favorites" }
             }
         }
@@ -652,5 +668,143 @@ private fun BottomItem(label: String, icon: androidx.compose.ui.graphics.vector.
     ) {
         Icon(icon, contentDescription = label, tint = if (active) Accent else SecondaryText, modifier = Modifier.size(22.dp))
         Text(label, color = if (active) Accent else SecondaryText, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+
+@Composable
+private fun PlaylistLibrary(tracks: List<AudioTrack>, onPlay: (List<AudioTrack>) -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("rsounds_playlists", android.content.Context.MODE_PRIVATE) }
+    fun loadPlaylists(): Map<String, List<String>> {
+        return try {
+            val root = org.json.JSONObject(prefs.getString("data", "{}") ?: "{}")
+            val result = linkedMapOf<String, List<String>>()
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val name = keys.next()
+                val values = root.optJSONArray(name) ?: org.json.JSONArray()
+                result[name] = (0 until values.length()).map { values.getString(it) }
+            }
+            result
+        } catch (_: Exception) { emptyMap() }
+    }
+    var playlists by remember { mutableStateOf(loadPlaylists()) }
+    var showCreate by remember { mutableStateOf(false) }
+    var playlistNameInput by remember { mutableStateOf("") }
+    var openedPlaylist by remember { mutableStateOf<String?>(null) }
+    var addingTracks by remember { mutableStateOf(false) }
+
+    fun save(updated: Map<String, List<String>>) {
+        val root = org.json.JSONObject()
+        updated.forEach { (name, uris) ->
+            val array = org.json.JSONArray()
+            uris.forEach { array.put(it) }
+            root.put(name, array)
+        }
+        prefs.edit().putString("data", root.toString()).apply()
+        playlists = updated
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("${playlists.size} PLAYLIST", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("+ BUAT PLAYLIST", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable { playlistNameInput = ""; showCreate = true }.padding(8.dp))
+        }
+        if (playlists.isEmpty()) {
+            Column(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(16.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
+                Text("Belum ada playlist", color = PrimaryText, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                Text("Buat playlist untuk mengelompokkan lagu lokal.", color = SecondaryText, fontSize = 12.sp)
+            }
+        } else {
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(playlists.keys.toList(), key = { it }) { name ->
+                    Row(Modifier.fillMaxWidth().background(SurfaceColor, RoundedCornerShape(14.dp)).clickable { openedPlaylist = name; addingTracks = false }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.LibraryMusic, contentDescription = null, tint = Accent, modifier = Modifier.size(24.dp))
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(name, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text("${playlists[name].orEmpty().size} lagu tersimpan", color = SecondaryText, fontSize = 10.sp)
+                        }
+                        Text("BUKA", color = Accent, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreate) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = { showCreate = false }) {
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("Buat playlist", color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.OutlinedTextField(value = playlistNameInput, onValueChange = { playlistNameInput = it }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 12.dp), label = { Text("Nama playlist") })
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                        Text("BATAL", color = SecondaryText, modifier = Modifier.clickable { showCreate = false }.padding(10.dp))
+                        Text("SIMPAN", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                            val name = playlistNameInput.trim()
+                            if (name.isNotEmpty() && !playlists.containsKey(name)) {
+                                save(playlists + (name to emptyList()))
+                                showCreate = false
+                            }
+                        }.padding(10.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    if (openedPlaylist != null) {
+        val name = openedPlaylist!!
+        val savedUris = playlists[name].orEmpty()
+        val savedTracks = savedUris.mapNotNull { uri -> tracks.firstOrNull { it.uri.toString() == uri } }
+        androidx.compose.ui.window.Dialog(onDismissRequest = { openedPlaylist = null; addingTracks = false }) {
+            Surface(color = SurfaceColor, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
+                Column(Modifier.fillMaxSize().padding(16.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(name, color = PrimaryText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("${savedTracks.size} lagu tersedia di perangkat", color = SecondaryText, fontSize = 10.sp)
+                        }
+                        Text("TUTUP", color = Accent, fontSize = 10.sp, modifier = Modifier.clickable { openedPlaylist = null; addingTracks = false }.padding(6.dp))
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("PUTAR", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onPlay(savedTracks) }.padding(8.dp))
+                        Text("TAMBAH LAGU", color = Accent, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { addingTracks = !addingTracks }.padding(8.dp))
+                        Text("HAPUS PLAYLIST", color = Color(0xFFFF8A8A), fontSize = 9.sp, modifier = Modifier.clickable { save(playlists - name); openedPlaylist = null }.padding(8.dp))
+                    }
+                    if (addingTracks) {
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            items(tracks, key = { it.id }) { track ->
+                                val exists = track.uri.toString() in savedUris
+                                Row(Modifier.fillMaxWidth().background(Background, RoundedCornerShape(9.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, color = PrimaryText, fontSize = 12.sp, maxLines = 1)
+                                        Text(track.artist, color = SecondaryText, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                    Text(if (exists) "ADA" else "+ TAMBAH", color = if (exists) SecondaryText else Accent, fontSize = 10.sp,
+                                        modifier = Modifier.clickable(enabled = !exists) { save(playlists + (name to (savedUris + track.uri.toString()))) }.padding(7.dp))
+                                }
+                            }
+                        }
+                    } else {
+                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            items(savedTracks, key = { it.id }) { track ->
+                                Row(Modifier.fillMaxWidth().background(Background, RoundedCornerShape(9.dp)).padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(track.title, color = PrimaryText, fontSize = 12.sp, maxLines = 1)
+                                        Text(track.artist, color = SecondaryText, fontSize = 10.sp, maxLines = 1)
+                                    }
+                                    Text("HAPUS", color = Color(0xFFFF8A8A), fontSize = 10.sp, modifier = Modifier.clickable {
+                                        save(playlists + (name to savedUris.filterNot { it == track.uri.toString() }))
+                                    }.padding(7.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
