@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -26,6 +28,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +76,8 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import java.util.concurrent.Executor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Background = Color(0xFF0B0A12)
 private val SurfaceColor = Color(0xFF171522)
@@ -83,8 +91,11 @@ private data class AudioTrack(
     val artist: String,
     val album: String,
     val durationMs: Long,
-    val uri: Uri
-)
+    val uri: Uri,
+    val albumId: Long
+) {
+    val artworkUri: Uri? get() = if (albumId > 0L) Uri.parse("content://media/external/audio/albumart/$albumId") else null
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,6 +141,7 @@ private fun RSoundsHome() {
     var showNowPlaying by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     var currentAlbum by remember { mutableStateOf("") }
+    var currentArtworkUri by remember { mutableStateOf<Uri?>(null) }
     var playbackError by remember { mutableStateOf<String?>(null) }
     var libraryMessage by remember { mutableStateOf("Tekan Pindai musik untuk membaca koleksi audio perangkat.") }
 
@@ -141,6 +153,7 @@ private fun RSoundsHome() {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.ALBUM_ID,
             MediaStore.Audio.Media.IS_MUSIC
         )
         val found = mutableListOf<AudioTrack>()
@@ -157,14 +170,16 @@ private fun RSoundsHome() {
                 val artistColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val albumColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val durationColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val albumIdColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idColumn)
                     val title = cursor.getString(titleColumn)?.takeIf { it.isNotBlank() } ?: "Judul tidak diketahui"
                     val artist = cursor.getString(artistColumn)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Artis tidak diketahui"
                     val album = cursor.getString(albumColumn)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "Album tidak diketahui"
                     val duration = cursor.getLong(durationColumn)
+                    val albumId = cursor.getLong(albumIdColumn)
                     val songUri = Uri.withAppendedPath(collection, id.toString())
-                    found += AudioTrack(id, title, artist, album, duration, songUri)
+                    found += AudioTrack(id, title, artist, album, duration, songUri, albumId)
                 }
             }
             localTracks = found
@@ -222,6 +237,7 @@ private fun RSoundsHome() {
                 currentTitle = mediaItem?.mediaMetadata?.title?.toString() ?: "Tidak ada lagu"
                 currentArtist = mediaItem?.mediaMetadata?.artist?.toString() ?: ""
                 currentAlbum = mediaItem?.mediaMetadata?.albumTitle?.toString() ?: ""
+                currentArtworkUri = mediaItem?.mediaMetadata?.artworkUri
                 queueVersion++
                 currentIndex = activeController?.currentMediaItemIndex ?: -1
                 queueCount = activeController?.mediaItemCount ?: 0
@@ -284,6 +300,7 @@ private fun RSoundsHome() {
                         .setTitle(track.title)
                         .setArtist(track.artist)
                         .setAlbumTitle(track.album)
+                        .setArtworkUri(track.artworkUri)
                         .build()
                 )
                 .build()
@@ -297,6 +314,7 @@ private fun RSoundsHome() {
         queueCount = queue.size
         queueVersion++
         currentAlbum = localTracks[index].album
+        currentArtworkUri = localTracks[index].artworkUri
         playbackError = null
     }
 
@@ -312,9 +330,7 @@ private fun RSoundsHome() {
                         Text("SEDANG DIPUTAR", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                         Text("TUTUP", color = Accent, fontSize = 11.sp, modifier = Modifier.clickable { showNowPlaying = false }.padding(6.dp))
                     }
-                    Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 18.dp).background(Accent.copy(alpha = 0.16f), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Album, contentDescription = "Sampul album", tint = Accent, modifier = Modifier.size(112.dp))
-                    }
+                    TrackArtwork(currentArtworkUri, Modifier.fillMaxWidth().weight(1f).padding(vertical = 18.dp), 112)
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Text(currentTitle, color = PrimaryText, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(currentArtist, color = SecondaryText, fontSize = 14.sp, modifier = Modifier.padding(top = 5.dp))
@@ -442,12 +458,7 @@ private fun RSoundsHome() {
                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier.size(40.dp).background(Accent.copy(alpha = 0.16f), RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent)
-                            }
+                            TrackArtwork(track.artworkUri, Modifier.size(40.dp), 20)
                             Column(modifier = Modifier.weight(1f).padding(start = 11.dp, end = 8.dp)) {
                                 Text(track.title, color = PrimaryText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("${track.artist} • ${track.album}", color = SecondaryText, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -467,9 +478,7 @@ private fun RSoundsHome() {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(modifier = Modifier.size(40.dp).background(Accent.copy(alpha = 0.18f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent)
-                }
+                TrackArtwork(currentArtworkUri, Modifier.size(40.dp), 20)
                 Column(modifier = Modifier.weight(1f).clickable { showNowPlaying = true }) {
                     Text(currentTitle, color = PrimaryText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(currentArtist, color = SecondaryText, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -507,6 +516,37 @@ private fun RSoundsHome() {
                 BottomItem("Search", Icons.Default.Search, selectedTab) { selectedTab = "Search" }
                 BottomItem("Library", Icons.Default.LibraryMusic, selectedTab) { selectedTab = "Library" }
             }
+        }
+    }
+}
+
+@Composable
+private fun TrackArtwork(uri: Uri?, modifier: Modifier = Modifier, fallbackIconSize: Int = 28) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, uri) {
+        value = withContext(Dispatchers.IO) {
+            if (uri == null) null else try {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = "Sampul album",
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
+    } else {
+        Box(
+            modifier = modifier.background(Accent.copy(alpha = 0.16f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.MusicNote, contentDescription = null, tint = Accent, modifier = Modifier.size(fallbackIconSize.dp))
         }
     }
 }
