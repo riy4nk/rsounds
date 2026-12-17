@@ -462,7 +462,7 @@ private fun RSoundsHome() {
                         }
                         Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(15, 30, 45, 60).forEach { minutes ->
-                                Text("$" + minutes + " mnt", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                                Text(minutes.toString() + " mnt", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold,
                                     modifier = Modifier.weight(1f).background(Accent.copy(alpha = 0.13f), RoundedCornerShape(9.dp))
                                         .clickable { sleepTimerMessage = if (PlaybackService.startSleepTimer(minutes)) "Musik akan berhenti dalam " + minutes + " menit." else "Layanan pemutar belum siap." }
                                         .padding(vertical = 9.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
