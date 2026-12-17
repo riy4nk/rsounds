@@ -517,7 +517,7 @@ private fun RSoundsHome() {
             }
 
             if (selectedTab == "Playlists") {
-                PlaylistLibrary(localTracks) { tracks ->
+                PlaylistLibrary(localTracks, modifier = Modifier.weight(1f)) { tracks ->
                     val items = tracks.map { track ->
                         MediaItem.Builder().setMediaId(track.id.toString()).setUri(track.uri)
                             .setMediaMetadata(MediaMetadata.Builder().setTitle(track.title).setArtist(track.artist).setAlbumTitle(track.album).setArtworkUri(track.artworkUri).build())
@@ -673,7 +673,7 @@ private fun BottomItem(label: String, icon: androidx.compose.ui.graphics.vector.
 
 
 @Composable
-private fun PlaylistLibrary(tracks: List<AudioTrack>, onPlay: (List<AudioTrack>) -> Unit) {
+private fun PlaylistLibrary(tracks: List<AudioTrack>, modifier: Modifier = Modifier, onPlay: (List<AudioTrack>) -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("rsounds_playlists", android.content.Context.MODE_PRIVATE) }
     fun loadPlaylists(): Map<String, List<String>> {
@@ -706,7 +706,7 @@ private fun PlaylistLibrary(tracks: List<AudioTrack>, onPlay: (List<AudioTrack>)
         playlists = updated
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(modifier) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("${playlists.size} PLAYLIST", color = SecondaryText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Text("+ BUAT PLAYLIST", color = Accent, fontSize = 11.sp, fontWeight = FontWeight.Bold,
